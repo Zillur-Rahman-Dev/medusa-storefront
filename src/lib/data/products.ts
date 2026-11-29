@@ -69,7 +69,7 @@ export const listProducts = async ({
         headers,
         next: {
           ...next,
-          revalidate: 30,
+          revalidate: 10,
         },
         cache: "force-cache",
       }

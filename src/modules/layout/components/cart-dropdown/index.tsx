@@ -494,7 +494,7 @@ export default function CartDropdown({
                 if (srv) {
                   const liveTitle =
                     (srv as any).variant?.product?.title || (srv as any).product_title || srv.title
-                  const livePrice = srv.unit_price || it.unit_price
+                  const livePrice = srv.unit_price ?? it.unit_price
                   const liveThumbnail =
                     srv.thumbnail || (srv as any).variant?.product?.thumbnail || it.thumbnail
                   return {
@@ -512,6 +512,12 @@ export default function CartDropdown({
               saveLocalSnapshot(updated, variantOrderRef.current)
               return updated
             })
+          }
+          if (data?.promotions && Array.isArray(data.promotions)) {
+            setActivePromotions(data.promotions)
+          }
+          if (typeof data?.discount_total === "number") {
+            setCartDiscountTotal(data.discount_total)
           }
         }
       }

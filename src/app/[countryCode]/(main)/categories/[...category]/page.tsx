@@ -16,6 +16,9 @@ type Props = {
   }>
 }
 
+// Revalidate category pages every 10 seconds (ISR)
+export const revalidate = 10
+
 export async function generateStaticParams() {
   const product_categories = await listCategories()
 

@@ -19,6 +19,9 @@ type Props = {
 
 export const PRODUCT_LIMIT = 12
 
+// Revalidate collection page every 10 seconds (ISR)
+export const revalidate = 10
+
 export async function generateStaticParams() {
   const { collections } = await listCollections({
     fields: "*products",

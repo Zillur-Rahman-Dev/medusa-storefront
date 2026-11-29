@@ -2,6 +2,7 @@ import { getBaseURL } from "@lib/util/env"
 import { Metadata } from "next"
 import Script from "next/script"
 import "styles/globals.css"
+import QueryProvider from "@modules/common/components/query-provider"
 
 export const metadata: Metadata = {
   metadataBase: new URL(getBaseURL()),
@@ -85,7 +86,9 @@ export default function RootLayout(props: { children: React.ReactNode }) {
         />
       </head>
       <body>
-        <main className="relative">{props.children}</main>
+        <QueryProvider>
+          <main className="relative">{props.children}</main>
+        </QueryProvider>
       </body>
     </html>
   )

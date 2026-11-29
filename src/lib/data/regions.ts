@@ -10,7 +10,10 @@ export const listRegions = async () => {
       `/store/regions`,
       {
         method: "GET",
-        cache: "no-store",
+        next: {
+          revalidate: 3600,
+          tags: ["regions"],
+        },
       }
     )
     if (res?.regions && res.regions.length > 0) {
@@ -29,7 +32,10 @@ export const retrieveRegion = async (id: string) => {
       `/store/regions/${id}`,
       {
         method: "GET",
-        cache: "no-store",
+        next: {
+          revalidate: 3600,
+          tags: ["regions"],
+        },
       }
     )
     if (res?.region) {

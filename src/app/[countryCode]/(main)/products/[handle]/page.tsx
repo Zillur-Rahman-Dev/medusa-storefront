@@ -5,7 +5,8 @@ import { getRegion, listRegions } from "@lib/data/regions"
 import ProductTemplate from "@modules/products/templates"
 import { HttpTypes } from "@medusajs/types"
 
-export const revalidate = 30
+// Revalidate Product Detail page every 10 seconds (ISR)
+export const revalidate = 10
 
 type Props = {
   params: Promise<{ countryCode: string; handle: string }>

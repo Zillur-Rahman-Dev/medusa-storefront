@@ -26,6 +26,9 @@ export const metadata: Metadata = {
     "সুন্দরবনের খলিশা, সরিষা, কালোজিরা, লিচু, ধনে, কুসুম, বরই-বাবলা ও পাহাড়ি বুনো মৌচাকের ১০০% খাঁটি কাঁচা মধু। ল্যাব টেস্টেড ও কোনো চিনি ছাড়া শতভাগ প্রাকৃতিক।",
 }
 
+// Revalidate Home page every 10 seconds (ISR) for fast updates and maximum CDN performance
+export const revalidate = 10
+
 export default async function Home() {
   // 1. Fetch live products from Medusa backend with categories, collections, and prices
   let allHoneyItems: any[] = []
