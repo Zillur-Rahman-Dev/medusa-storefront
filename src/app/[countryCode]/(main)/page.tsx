@@ -14,10 +14,12 @@ import FAQ from "@modules/home/components/faq"
 import DynamicSectionRenderer, {
   DynamicCollectionItem,
 } from "@modules/home/components/dynamic-section-renderer"
+import BundleCombo from "@modules/home/components/bundle-combo"
 
 import { listProducts } from "@lib/data/products"
 import { listCategories } from "@lib/data/categories"
 import { listCollections } from "@lib/data/collections"
+import { listPromotions, StorePromotion } from "@lib/data/promotions"
 import { mapMedusaProductToHoneyItem } from "@lib/util/honey-product"
 
 export const metadata: Metadata = {
@@ -37,10 +39,20 @@ export default async function Home() {
   let shelves: any[] = []
   let liveCategories: any[] = []
   let liveCollections: any[] = []
+  let livePromotions: StorePromotion[] = []
   let dynamicCollections: DynamicCollectionItem[] = []
 
+  let activeComboPromotion: StorePromotion | undefined
+  let comboProducts: any[] = []
+  let comboTitle = "ফ্যামিলি মেগা কম্বো প্যাকেজ"
+  let comboSubtitle = "খলিশা + সরিষা + লিচু মধুর পূর্ণাঙ্গ স্বাস্থ্য প্যাকেজ"
+  let comboDiscountBadge = "🎁 ১৫% স্পেশাল সাশ্রয়"
+  let comboFreeGiftNote = "🎁 সাথে পাচ্ছেন ১টি প্রিমিয়াম কাঠের মধুর চামচ সম্পূর্ণ ফ্রি!"
+  let comboPriceOverride: number | undefined
+  let comboOriginalOverride: number | undefined
+
   try {
-    const [productsRes, categoriesRes, collectionsRes] = await Promise.allSettled([
+    const [productsRes, categoriesRes, collectionsRes, promotionsRes] = await Promise.allSettled([
       listProducts({
         countryCode: "bd",
         queryParams: {
@@ -51,6 +63,7 @@ export default async function Home() {
       }),
       listCategories(),
       listCollections({ limit: "50", fields: "*products,+metadata" }),
+      listPromotions(),
     ])
 
     if (categoriesRes.status === "fulfilled" && categoriesRes.value) {
@@ -59,6 +72,10 @@ export default async function Home() {
 
     if (collectionsRes.status === "fulfilled" && collectionsRes.value?.collections) {
       liveCollections = collectionsRes.value.collections
+    }
+
+    if (promotionsRes.status === "fulfilled" && promotionsRes.value?.promotions) {
+      livePromotions = promotionsRes.value.promotions
     }
 
     const allRawProducts =
@@ -163,6 +180,90 @@ export default async function Home() {
           }
         })
       }
+
+      // Dynamic Promotion Combo Package (Controlled 100% via Medusa Promotions)
+      if (livePromotions && livePromotions.length > 0) {
+        activeComboPromotion = livePromotions.find((promo) => {
+          const meta = promo.metadata || {}
+          const layout = String(meta.layout || "").toLowerCase().trim()
+
+          const isComboLayout =
+            layout === "combo_offer" ||
+            layout === "combo_offter" ||
+            layout === "bundle_combo" ||
+            layout === "combo" ||
+            promo.code === "COMBO15"
+
+          if (!isComboLayout) return false
+
+          // Respect active flag: if active is explicitly false or 'false', hide it!
+          if (meta.active === false || meta.active === "false" || promo.status === "inactive") {
+            return false
+          }
+
+          return true
+        })
+
+        if (activeComboPromotion) {
+          const meta = activeComboPromotion.metadata || {}
+          const targetIds: string[] = []
+
+          // 1. Target rules products
+          activeComboPromotion.application_method?.target_rules?.forEach((rule) => {
+            if (rule.attribute?.includes("product") && Array.isArray(rule.values)) {
+              rule.values.forEach((v: any) => {
+                const pid = typeof v === "string" ? v : v?.value
+                if (pid && !targetIds.includes(pid)) {
+                  targetIds.push(pid)
+                }
+              })
+            }
+          })
+
+          // 2. Direct product IDs in metadata
+          if (Array.isArray(meta.product_ids)) {
+            meta.product_ids.forEach((pid: string) => {
+              if (!targetIds.includes(pid)) targetIds.push(pid)
+            })
+          }
+
+          if (targetIds.length > 0) {
+            comboProducts = targetIds
+              .map((id) => allHoneyItems.find((p) => p.id === id))
+              .filter(Boolean)
+          }
+
+          // Fallback to top 3 products if fewer than 3 found from target_rules
+          if (comboProducts.length < 3 && allHoneyItems.length >= 3) {
+            const remaining = allHoneyItems.filter(
+              (p) => !comboProducts.some((cp) => cp.id === p.id)
+            )
+            comboProducts = [...comboProducts, ...remaining].slice(0, 3)
+          }
+
+          comboTitle = meta.headline || meta.title || "ফ্যামিলি মেগা কম্বো প্যাকেজ"
+          comboSubtitle =
+            meta.subheadline ||
+            meta.subtitle ||
+            "খলিশা + সরিষা + লিচু মধুর পূর্ণাঙ্গ স্বাস্থ্য প্যাকেজ"
+
+          const discountVal = activeComboPromotion.application_method?.value || 15
+          const isPercent =
+            activeComboPromotion.application_method?.type === "percentage"
+          comboDiscountBadge =
+            meta.discount_badge ||
+            (isPercent
+              ? `🎁 ${discountVal}% স্পেশাল সাশ্রয়`
+              : `🎁 ৳${discountVal} স্পেশাল সাশ্রয়`)
+
+          comboFreeGiftNote =
+            meta.free_gift_note ||
+            "🎁 সাথে পাচ্ছেন ১টি প্রিমিয়াম কাঠের মধুর চামচ সম্পূর্ণ ফ্রি!"
+
+          if (meta.combo_price) comboPriceOverride = Number(meta.combo_price)
+          if (meta.original_price) comboOriginalOverride = Number(meta.original_price)
+        }
+      }
     }
   } catch (err) {
     console.error("Failed to fetch live home products from Medusa backend:", err)
@@ -176,7 +277,20 @@ export default async function Home() {
       {/* 2. Featured Categories (Live from Medusa Dashboard) */}
       <FeaturedCategories categories={liveCategories} />
 
-      {/* 2.1 Dynamic Campaign Sections (Controlled via Medusa Collections Metadata) */}
+      {/* 2.1 Dynamic Promotion Combo Package (Controlled 100% via Medusa Admin Promotions) */}
+      {activeComboPromotion && comboProducts.length > 0 && (
+        <BundleCombo
+          products={comboProducts}
+          title={comboTitle}
+          subtitle={comboSubtitle}
+          discountBadge={comboDiscountBadge}
+          comboPrice={comboPriceOverride}
+          originalPrice={comboOriginalOverride}
+          freeGiftNote={comboFreeGiftNote}
+        />
+      )}
+
+      {/* 2.2 Dynamic Campaign Sections (Controlled via Medusa Collections Metadata) */}
       <DynamicSectionRenderer collections={dynamicCollections} />
 
       {/* 3. Top Selling Products (Live from 'top-selling' collection in Dashboard) */}
