@@ -148,8 +148,9 @@ export default function DynamicSectionRenderer({
             return (
               <VideoReels
                 key={col.id}
-                title={displayTitle || "ভিডিও রিলস ও প্রাকৃতিক মধুর যাত্রা"}
-                subtitle={meta.subheadline}
+                title={displayTitle || "প্রামাণ্য ভিডিও রিলস: প্রাকৃতিক মধুর ভিডিও যাত্রা"}
+                subtitle={meta.subheadline || "আমাদের মৌয়ালদের মধু সংগ্রহের বাস্তব ভিডিও দেখুন এবং খাঁটি হওয়ার প্রমাণ নিন"}
+                products={products}
               />
             )
 
