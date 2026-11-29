@@ -110,7 +110,7 @@ export default function BundleCombo({
               )}
             </div>
 
-            {/* Free Gift Pill: Render ONLY if explicitly provided in metadata */}
+            {/* Free Gift Pill: Shown ONLY when freeGiftNote is defined in promotion metadata */}
             {freeGiftNote && freeGiftNote.trim().length > 0 && (
               <span className="self-start sm:self-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-zinc-800 text-amber-900 dark:text-amber-300 border border-amber-200/70 dark:border-zinc-700 text-[11px] font-bold">
                 <Sparkles className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />

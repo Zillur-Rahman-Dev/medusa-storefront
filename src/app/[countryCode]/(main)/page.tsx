@@ -241,23 +241,35 @@ export default async function Home() {
             comboProducts = [...comboProducts, ...remaining].slice(0, 3)
           }
 
-          comboTitle = meta.headline || meta.title || "ফ্যামিলি মেগা কম্বো প্যাকেজ"
+          comboTitle =
+            (meta.headline && String(meta.headline).trim()) ||
+            (meta.title && String(meta.title).trim()) ||
+            activeComboPromotion.campaign?.name ||
+            "ফ্যামিলি মেগা কম্বো প্যাকেজ"
+
           comboSubtitle =
-            meta.subheadline ||
-            meta.subtitle ||
-            undefined
+            meta.subheadline && String(meta.subheadline).trim().length > 0
+              ? String(meta.subheadline).trim()
+              : meta.subtitle && String(meta.subtitle).trim().length > 0
+              ? String(meta.subtitle).trim()
+              : undefined
 
           const discountVal = activeComboPromotion.application_method?.value
           const isPercent =
             activeComboPromotion.application_method?.type === "percentage"
-          comboDiscountBadge =
-            meta.discount_badge && String(meta.discount_badge).trim().length > 0
-              ? String(meta.discount_badge).trim()
-              : discountVal
-              ? isPercent
-                ? `🎁 ${discountVal}% স্পেশাল সাশ্রয়`
-                : `🎁 ৳${discountVal} স্পেশাল সাশ্রয়`
-              : undefined
+
+          if (meta.discount_badge !== undefined) {
+            comboDiscountBadge =
+              meta.discount_badge && String(meta.discount_badge).trim().length > 0
+                ? String(meta.discount_badge).trim()
+                : undefined
+          } else if (discountVal) {
+            comboDiscountBadge = isPercent
+              ? `🎁 ${discountVal}% স্পেশাল সাশ্রয়`
+              : `🎁 ৳${discountVal} স্পেশাল সাশ্রয়`
+          } else {
+            comboDiscountBadge = undefined
+          }
 
           comboFreeGiftNote =
             meta.free_gift_note && String(meta.free_gift_note).trim().length > 0
