@@ -60,5 +60,6 @@ export function mapMedusaProductToHoneyItem(
     thumbnail,
     images: product.images,
     badge,
+    metadata: product.metadata,
   }
 }

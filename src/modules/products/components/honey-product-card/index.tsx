@@ -24,6 +24,7 @@ export type HoneyProductItem = {
   badge?: string
   rating?: number
   reviewCount?: number
+  metadata?: Record<string, any> | null
 }
 
 type HoneyProductCardProps = {
