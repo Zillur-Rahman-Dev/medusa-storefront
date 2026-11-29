@@ -3,18 +3,14 @@
 import React, { useState, useRef, useEffect, useCallback } from "react"
 import {
   Play,
-  Pause,
   Volume2,
   VolumeX,
   ShoppingCart,
   Sparkles,
-  ChevronLeft,
-  ChevronRight,
   X,
   MapPin,
   Clock,
   Radio,
-  RotateCcw,
 } from "lucide-react"
 import { formatPrice } from "@lib/util/money"
 import { HoneyProductItem } from "@modules/products/components/honey-product-card"
@@ -398,43 +394,32 @@ export default function VideoReels({
   const [isMuted, setIsMuted] = useState(true)
   const [isPaused, setIsPaused] = useState(false)
   const [playCounts, setPlayCounts] = useState<Record<string, number>>({})
-  const [isEnded, setIsEnded] = useState<Record<string, boolean>>({})
 
-  // 3. Slider Scroll Bounds & Active Pagination Dot
-  const [canScrollLeft, setCanScrollLeft] = useState(false)
-  const [canScrollRight, setCanScrollRight] = useState(true)
-  const [activeDotIndex, setActiveDotIndex] = useState(0)
+  // 3. Active/Selected Dot & Card State (Interactive Pagination Dots)
+  const [selectedDotIndex, setSelectedDotIndex] = useState(0)
 
   // 4. Quick buy loading animation
   const [addingId, setAddingId] = useState<string | null>(null)
 
-  // Update scroll bounds and synchronize the pagination dots
+  // Update selected dot index when user touches/scrolls on mobile
   const handleScroll = useCallback(() => {
     if (!sliderRef.current) return
     const { scrollLeft, scrollWidth, clientWidth } = sliderRef.current
-    setCanScrollLeft(scrollLeft > 10)
-    setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 10)
-
-    // Calculate active dot index
-    const totalItems = activeReels.length
-    if (totalItems <= 1) {
-      setActiveDotIndex(0)
-      return
-    }
     const maxScroll = scrollWidth - clientWidth
-    if (maxScroll <= 0) {
-      setActiveDotIndex(0)
-      return
+    // Only update on real scroll (e.g. mobile/tablet with horizontal scroll)
+    if (maxScroll > 15) {
+      const progress = Math.min(1, Math.max(0, scrollLeft / maxScroll))
+      const dotIndex = Math.min(
+        activeReels.length - 1,
+        Math.round(progress * (activeReels.length - 1))
+      )
+      setSelectedDotIndex(dotIndex)
     }
-    const progress = Math.min(1, Math.max(0, scrollLeft / maxScroll))
-    const dotIndex = Math.min(totalItems - 1, Math.round(progress * (totalItems - 1)))
-    setActiveDotIndex(dotIndex)
   }, [activeReels.length])
 
   useEffect(() => {
     const el = sliderRef.current
     if (!el) return
-    handleScroll()
     el.addEventListener("scroll", handleScroll, { passive: true })
     window.addEventListener("resize", handleScroll)
     return () => {
@@ -453,8 +438,8 @@ export default function VideoReels({
         if (!entry) return
 
         if (entry.isIntersecting && entry.intersectionRatio >= 0.25) {
-          // Re-entered viewport: resume if paused due to scroll and not completed 2 plays
-          if (wasPlayingBeforeScrollRef.current && playingReelId && !isEnded[playingReelId]) {
+          // Re-entered viewport: resume if paused due to scroll
+          if (wasPlayingBeforeScrollRef.current && playingReelId) {
             const vid = videoRefs.current[playingReelId]
             if (vid && vid.paused) {
               vid.play().catch(() => {})
@@ -479,18 +464,11 @@ export default function VideoReels({
 
     observer.observe(sectionRef.current)
     return () => observer.disconnect()
-  }, [playingReelId, isEnded])
+  }, [playingReelId])
 
-  const scrollSlider = (direction: "left" | "right") => {
-    if (!sliderRef.current) return
-    const scrollAmount = sliderRef.current.clientWidth * 0.8
-    sliderRef.current.scrollBy({
-      left: direction === "left" ? -scrollAmount : scrollAmount,
-      behavior: "smooth",
-    })
-  }
-
-  const scrollToReelIndex = (index: number) => {
+  // Click handler for Pagination Dots: sets selected dot and smoothly scrolls to card
+  const handleSelectDot = (index: number) => {
+    setSelectedDotIndex(index)
     if (!sliderRef.current) return
     const children = sliderRef.current.children
     if (children && children[index]) {
@@ -500,29 +478,16 @@ export default function VideoReels({
         inline: "center",
       })
     }
-    setActiveDotIndex(index)
   }
 
   // Play Inline: Activate video in-place inside the clicked card
-  const handleStartInlinePlay = (reelId: string, e?: React.MouseEvent) => {
+  const handleStartInlinePlay = (reelId: string, idx: number, e?: React.MouseEvent) => {
     if (e) {
       e.preventDefault()
       e.stopPropagation()
     }
 
-    // If already ended after 2 plays, replay resets play count and starts afresh
-    if (isEnded[reelId]) {
-      setIsEnded((prev) => ({ ...prev, [reelId]: false }))
-      setPlayCounts((prev) => ({ ...prev, [reelId]: 1 }))
-      setPlayingReelId(reelId)
-      setIsPaused(false)
-      const vid = videoRefs.current[reelId]
-      if (vid) {
-        vid.currentTime = 0
-        vid.play().catch(() => {})
-      }
-      return
-    }
+    setSelectedDotIndex(idx)
 
     // If clicking on already playing direct video, toggle pause/play
     if (playingReelId === reelId) {
@@ -545,12 +510,11 @@ export default function VideoReels({
     }
 
     setPlayCounts((prev) => ({ ...prev, [reelId]: 1 }))
-    setIsEnded((prev) => ({ ...prev, [reelId]: false }))
     setPlayingReelId(reelId)
     setIsPaused(false)
   }
 
-  // Handle Video Ended (2-play limit: plays max 2 times then stops)
+  // Handle Video Ended (2-play limit: plays max 2 times then cleanly returns to default poster card!)
   const handleVideoEnded = (reelId: string) => {
     const currentCount = playCounts[reelId] || 1
     if (currentCount < 2) {
@@ -562,13 +526,15 @@ export default function VideoReels({
         vid.play().catch(() => {})
       }
     } else {
-      // Reached 2-play limit: STOP video and show "আবার দেখুন" & "🛒 এখনই কিনুন"
+      // Reached 2-play limit: STOP video and cleanly return to default poster state (no dark overlay!)
       const vid = videoRefs.current[reelId]
       if (vid) {
         vid.pause()
+        vid.currentTime = 0
       }
-      setIsEnded((prev) => ({ ...prev, [reelId]: true }))
-      setIsPaused(true)
+      setPlayingReelId(null)
+      setIsPaused(false)
+      setPlayCounts((prev) => ({ ...prev, [reelId]: 0 }))
     }
   }
 
@@ -578,10 +544,10 @@ export default function VideoReels({
     e.stopPropagation()
     if (videoRefs.current[reelId]) {
       videoRefs.current[reelId]?.pause()
+      videoRefs.current[reelId]!.currentTime = 0
     }
     setPlayingReelId(null)
     setIsPaused(false)
-    setIsEnded((prev) => ({ ...prev, [reelId]: false }))
   }
 
   // Toggle Mute/Unmute for direct HTML5 video
@@ -630,57 +596,30 @@ export default function VideoReels({
   return (
     <section
       ref={sectionRef}
-      className="w-full py-10 sm:py-14 bg-gradient-to-b from-amber-50/60 via-white to-amber-50/30 dark:from-zinc-950 dark:via-zinc-900 dark:to-zinc-950 text-zinc-900 dark:text-white overflow-hidden relative border-y border-amber-200/50 dark:border-amber-500/10 transition-colors duration-300"
+      className="w-full py-10 sm:py-14 bg-gradient-to-b from-amber-50/50 via-white to-amber-50/20 dark:from-zinc-950 dark:via-zinc-900 dark:to-zinc-950 text-zinc-900 dark:text-white overflow-hidden relative border-y border-amber-200/50 dark:border-amber-500/10 transition-colors duration-300"
     >
       {/* Subtle Ambient Glow */}
       <div className="absolute top-0 left-1/4 w-96 h-96 bg-amber-400/10 dark:bg-amber-500/5 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-amber-500/10 dark:bg-amber-600/5 rounded-full blur-3xl pointer-events-none" />
 
       <div className="content-container relative z-10">
-        {/* Header with Title & Navigation Arrows */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 sm:mb-8">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-400 border border-amber-300/80 dark:border-amber-500/30 mb-2.5 backdrop-blur-md shadow-sm transition-colors">
-              <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 animate-pulse" />
-              <span>প্রামাণ্য ভিডিও রিলস</span>
-            </div>
-            <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-zinc-900 dark:text-white tracking-tight flex items-center gap-2 transition-colors">
-              <span>{title}</span>
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1 max-w-2xl transition-colors">
-              {subtitle}
-            </p>
+        {/* Header (Clean, minimalist layout without top-right buttons as requested) */}
+        <div className="mb-6 sm:mb-8">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-400 border border-amber-300/80 dark:border-amber-500/30 mb-2.5 backdrop-blur-md shadow-sm transition-colors">
+            <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 animate-pulse" />
+            <span>প্রামাণ্য ভিডিও রিলস</span>
           </div>
-
-          {/* Slider Controls (Chevron Left / Right for Desktop) */}
-          <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-            <span className="hidden md:inline-block text-[11px] text-zinc-500 dark:text-zinc-400 font-medium mr-1">
-              {activeReels.length}টি প্রামাণ্য রিলস দেখুন
-            </span>
-            <button
-              type="button"
-              onClick={() => scrollSlider("left")}
-              disabled={!canScrollLeft}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white dark:bg-zinc-800/90 text-zinc-800 dark:text-white hover:bg-amber-500 hover:text-zinc-950 dark:hover:bg-amber-500 dark:hover:text-zinc-950 disabled:opacity-30 disabled:hover:bg-white dark:disabled:hover:bg-zinc-800/90 disabled:hover:text-zinc-800 dark:disabled:hover:text-white transition-all flex items-center justify-center border border-zinc-200 dark:border-zinc-700/60 shadow-sm cursor-pointer disabled:cursor-not-allowed active:scale-95"
-              aria-label="আগের রিলস"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollSlider("right")}
-              disabled={!canScrollRight}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white dark:bg-zinc-800/90 text-zinc-800 dark:text-white hover:bg-amber-500 hover:text-zinc-950 dark:hover:bg-amber-500 dark:hover:text-zinc-950 disabled:opacity-30 disabled:hover:bg-white dark:disabled:hover:bg-zinc-800/90 disabled:hover:text-zinc-800 dark:disabled:hover:text-white transition-all flex items-center justify-center border border-zinc-200 dark:border-zinc-700/60 shadow-sm cursor-pointer disabled:cursor-not-allowed active:scale-95"
-              aria-label="পরের রিলস"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </div>
+          <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-zinc-900 dark:text-white tracking-tight flex items-center gap-2 transition-colors">
+            <span>{title}</span>
+          </h2>
+          <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1 max-w-2xl transition-colors">
+            {subtitle}
+          </p>
         </div>
 
         {/* 
           HORIZONTAL CAROUSEL SLIDER:
-          - Desktop: 5 cards aligned perfectly with equal margins
+          - Desktop: 5 cards aligned with crisp white/amber light theme styling
           - Mobile: Smooth Touch-Swipe Snap Carousel
         */}
         <div
@@ -689,26 +628,28 @@ export default function VideoReels({
         >
           {activeReels.map((reel, idx) => {
             const isPlayingThisReel = playingReelId === reel.id
+            const isSelected = selectedDotIndex === idx
             const source = reel.videoSource || parseVideoSource(reel.videoUrl)
-            const reelEnded = isEnded[reel.id]
             const safeFallback = SAFE_POSTERS[idx % SAFE_POSTERS.length]
 
             return (
               <div
                 key={reel.id}
-                onClick={(e) => handleStartInlinePlay(reel.id, e)}
+                onClick={(e) => handleStartInlinePlay(reel.id, idx, e)}
                 className={`snap-start shrink-0 w-[205px] sm:w-[220px] md:w-[225px] lg:w-[calc(20%-13px)] aspect-[9/15] rounded-2xl overflow-hidden transition-all duration-300 relative flex flex-col justify-between p-3.5 cursor-pointer ${
                   isPlayingThisReel
                     ? "ring-2 ring-amber-500 shadow-xl shadow-amber-500/25 border-transparent"
-                    : "border border-amber-200/70 dark:border-zinc-800/90 shadow-md hover:shadow-xl hover:border-amber-400 dark:hover:border-amber-500/70"
-                } bg-amber-50/50 dark:bg-zinc-900 group`}
+                    : isSelected
+                    ? "ring-2 ring-amber-400 shadow-xl shadow-amber-500/20 border-transparent scale-[1.01]"
+                    : "border border-amber-200/90 dark:border-zinc-800 shadow-md hover:shadow-xl hover:border-amber-400 dark:hover:border-amber-500/70"
+                } bg-white dark:bg-zinc-900 group`}
               >
                 {/* 
                   A. POSTER IMAGE (Shown when video is NOT active)
-                  Guaranteed safe image with onError fallback to avoid black boxes
+                  Light and bright - no dark/black schema on white screen!
                 */}
                 {!isPlayingThisReel && (
-                  <div className="absolute inset-0 w-full h-full bg-amber-100/30 dark:bg-zinc-900">
+                  <div className="absolute inset-0 w-full h-full bg-amber-50/60 dark:bg-zinc-900">
                     <img
                       src={reel.posterUrl}
                       alt={reel.title}
@@ -720,14 +661,14 @@ export default function VideoReels({
                       }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
-                    {/* Balanced Vignette Overlay for Crisp Readability in Both Themes */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/20 group-hover:via-black/15 transition-colors" />
+                    {/* Balanced soft gradient overlay so colors stay bright and natural */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10 dark:from-black/85 dark:via-black/30 dark:to-black/20 transition-colors" />
                   </div>
                 )}
 
                 {/* 
                   B. INLINE VIDEO STREAM (Mounted ONLY when clicked!)
-                  Plays max 2 times, then pauses cleanly
+                  Plays max 2 times, then seamlessly returns to original poster state
                 */}
                 {isPlayingThisReel && (
                   <div className="absolute inset-0 w-full h-full bg-black">
@@ -761,14 +702,14 @@ export default function VideoReels({
                           onEnded={() => handleVideoEnded(reel.id)}
                           className="w-full h-full object-cover"
                         />
-                        {/* Gradient for text readability */}
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/50 pointer-events-none" />
+                        {/* Soft gradient while video plays */}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/40 pointer-events-none" />
 
                         {/* Pause Icon Overlay when paused */}
-                        {isPaused && !reelEnded && (
+                        {isPaused && (
                           <div className="absolute inset-0 flex items-center justify-center bg-black/40 pointer-events-none">
-                            <div className="w-12 h-12 rounded-full bg-black/70 flex items-center justify-center text-white shadow-lg">
-                              <Play className="w-6 h-6 fill-white ml-0.5" />
+                            <div className="w-12 h-12 rounded-full bg-white/90 text-zinc-950 flex items-center justify-center shadow-lg">
+                              <Play className="w-6 h-6 fill-zinc-950 ml-0.5" />
                             </div>
                           </div>
                         )}
@@ -777,93 +718,51 @@ export default function VideoReels({
                   </div>
                 )}
 
-                {/* 
-                  C. 2-PLAY COMPLETED OVERLAY:
-                  Shows "আবার দেখুন 🔄" & Prominent "🛒 এখনই কিনুন" Button
-                */}
-                {isPlayingThisReel && reelEnded && (
-                  <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-3.5 bg-black/80 backdrop-blur-sm text-center animate-fadeIn pointer-events-auto">
-                    <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-zinc-950 mb-1.5 shadow">
-                      ভিডিও সমাপ্ত (২ বার প্লে)
-                    </span>
-                    <h4 className="text-white text-xs font-semibold line-clamp-2 mb-3">
-                      {reel.title}
-                    </h4>
-                    <div className="flex flex-col gap-2 w-full max-w-[170px]">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          handleStartInlinePlay(reel.id)
-                        }}
-                        className="w-full py-2 px-3 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5 text-amber-300" />
-                        <span>আবার দেখুন</span>
-                      </button>
-                      {reel.product && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleQuickAdd(reel.product, e)}
-                          className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-zinc-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-md shadow-amber-500/30 transition-all active:scale-95 cursor-pointer"
-                        >
-                          <ShoppingCart className="w-3.5 h-3.5 fill-zinc-950" />
-                          <span>🛒 এখনই কিনুন</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* Top Bar: Location, Status & In-Card Controls */}
+                {/* Top Bar: Clean, light white/amber pills for white screen */}
                 <div className="relative z-10 flex items-center justify-between gap-1 pointer-events-auto">
                   {isPlayingThisReel ? (
-                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-zinc-950 shadow-md">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-zinc-950 shadow-md">
                       <Radio className="w-3 h-3 text-zinc-950" />
-                      <span>
-                        {reelEnded
-                          ? "সমাপ্ত"
-                          : `চলছে (${playCounts[reel.id] || 1}/২)`}
-                      </span>
+                      <span>চলছে ({playCounts[reel.id] || 1}/২)</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/60 backdrop-blur-md text-amber-300 border border-white/10 max-w-[130px] truncate">
-                      <MapPin className="w-2.5 h-2.5 shrink-0 text-amber-400" />
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/95 dark:bg-black/75 backdrop-blur-md text-amber-950 dark:text-amber-300 border border-amber-200/90 dark:border-white/10 shadow-sm max-w-[135px] truncate">
+                      <MapPin className="w-2.5 h-2.5 shrink-0 text-amber-600 dark:text-amber-400" />
                       <span className="truncate">{reel.location || "মৌচাক সাইট"}</span>
                     </span>
                   )}
 
-                  {/* If Playing: Sound Toggle & Stop Button */}
+                  {/* If Playing: Sound Toggle & Stop Button with light theme support */}
                   {isPlayingThisReel ? (
                     <div className="flex items-center gap-1.5">
-                      {source.type === "direct" && !reelEnded && (
+                      {source.type === "direct" && (
                         <button
                           type="button"
                           onClick={(e) => handleToggleMute(reel.id, e)}
-                          className="p-1.5 rounded-full bg-black/70 hover:bg-black text-white backdrop-blur-md transition-colors"
+                          className="p-1.5 rounded-full bg-white/95 dark:bg-black/75 hover:bg-white text-zinc-900 dark:text-white border border-amber-200/90 dark:border-white/10 shadow-sm backdrop-blur-md transition-colors"
                           aria-label="সাউন্ড পরিবর্তন"
                           title={isMuted ? "সাউন্ড অন করুন" : "মিউট করুন"}
                         >
                           {isMuted ? (
-                            <VolumeX className="w-3.5 h-3.5 text-amber-400" />
+                            <VolumeX className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                           ) : (
-                            <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                            <Volume2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                           )}
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={(e) => handleStopInlinePlay(reel.id, e)}
-                        className="p-1.5 rounded-full bg-black/70 hover:bg-black text-white backdrop-blur-md transition-colors"
+                        className="p-1.5 rounded-full bg-white/95 dark:bg-black/75 hover:bg-white text-zinc-900 dark:text-white border border-amber-200/90 dark:border-white/10 shadow-sm backdrop-blur-md transition-colors"
                         aria-label="ভিডিও বন্ধ করুন"
                         title="বন্ধ করুন"
                       >
-                        <X className="w-3.5 h-3.5 text-zinc-300 hover:text-white" />
+                        <X className="w-3.5 h-3.5 text-zinc-700 dark:text-zinc-200 hover:text-red-500" />
                       </button>
                     </div>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-black/60 backdrop-blur-md text-zinc-200 border border-white/10">
-                      <Clock className="w-2.5 h-2.5 text-zinc-400" />
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/95 dark:bg-black/75 backdrop-blur-md text-zinc-700 dark:text-zinc-200 border border-amber-200/90 dark:border-white/10 shadow-sm">
+                      <Clock className="w-2.5 h-2.5 text-amber-600 dark:text-zinc-400" />
                       <span>{reel.duration || "০:১৫"}</span>
                     </span>
                   )}
@@ -872,25 +771,25 @@ export default function VideoReels({
                 {/* Center Play Button (Visible only when NOT playing) */}
                 {!isPlayingThisReel && (
                   <div className="relative z-10 self-center my-auto pointer-events-none">
-                    <div className="w-12 h-12 rounded-full bg-amber-500/90 text-zinc-950 flex items-center justify-center shadow-lg shadow-amber-500/30 group-hover:scale-110 group-hover:bg-amber-400 transition-all duration-300 group-hover:shadow-amber-400/50">
+                    <div className="w-12 h-12 rounded-full bg-amber-500 text-zinc-950 flex items-center justify-center shadow-lg shadow-amber-500/30 group-hover:scale-110 group-hover:bg-amber-400 transition-all duration-300 group-hover:shadow-amber-400/50">
                       <Play className="w-5 h-5 fill-zinc-950 ml-0.5" />
                     </div>
                   </div>
                 )}
 
-                {/* Bottom: Title & Shoppable Frosted Glass Pill */}
+                {/* Bottom: Title & Shoppable Light Frosted Glass Pill */}
                 <div className="relative z-10 space-y-2 pointer-events-auto">
-                  <h3 className="text-xs sm:text-[13px] font-bold text-white line-clamp-2 leading-snug drop-shadow-md group-hover:text-amber-200 transition-colors">
+                  <h3 className="text-xs sm:text-[13px] font-extrabold text-white line-clamp-2 leading-snug drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] group-hover:text-amber-200 transition-colors">
                     {reel.title}
                   </h3>
 
                   {reel.product && (
-                    <div className="flex items-center justify-between gap-1.5 p-2 rounded-xl bg-black/60 dark:bg-black/75 backdrop-blur-md border border-white/10 transition-colors">
+                    <div className="flex items-center justify-between gap-1.5 p-2.5 rounded-xl bg-white/95 dark:bg-black/80 backdrop-blur-md border border-amber-200/90 dark:border-white/10 shadow-lg transition-colors">
                       <div className="min-w-0 pr-1">
-                        <p className="text-[11px] font-semibold text-zinc-200 truncate leading-tight">
+                        <p className="text-[11px] font-bold text-zinc-900 dark:text-zinc-100 truncate leading-tight">
                           {reel.product.title}
                         </p>
-                        <p className="text-xs font-black text-amber-400">
+                        <p className="text-xs font-black text-amber-700 dark:text-amber-400">
                           {formatPrice(reel.product.price)}
                         </p>
                       </div>
@@ -899,7 +798,7 @@ export default function VideoReels({
                         type="button"
                         onClick={(e) => handleQuickAdd(reel.product, e)}
                         disabled={addingId === reel.product.id}
-                        className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500 hover:bg-amber-400 text-zinc-950 transition-all shadow-sm active:scale-95 disabled:opacity-50 cursor-pointer"
+                        className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-black bg-amber-500 hover:bg-amber-400 text-zinc-950 transition-all shadow-sm active:scale-95 disabled:opacity-50 cursor-pointer"
                       >
                         <ShoppingCart className="w-3 h-3 fill-zinc-950" />
                         <span>{addingId === reel.product.id ? "যোগ হচ্ছে..." : "কিনুন"}</span>
@@ -914,20 +813,21 @@ export default function VideoReels({
 
         {/* 
           PAGINATION DOTS (● ○ ○ ○ ○):
-          Smoothly synchronized with carousel scroll position & fully clickable
+          Interactive buttons: clicking any button selects it and highlights the card!
         */}
-        <div className="flex items-center justify-center gap-1.5 mt-5">
+        <div className="flex items-center justify-center gap-2 mt-5">
           {activeReels.map((_, i) => (
             <button
               key={`dot_${i}`}
               type="button"
-              onClick={() => scrollToReelIndex(i)}
-              className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                activeDotIndex === i
-                  ? "w-6 bg-amber-500 shadow-sm shadow-amber-500/40"
-                  : "w-2 bg-amber-200 dark:bg-zinc-700 hover:bg-amber-400"
+              onClick={() => handleSelectDot(i)}
+              className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer ${
+                selectedDotIndex === i
+                  ? "w-7 bg-amber-500 shadow-md shadow-amber-500/40 ring-2 ring-amber-300 dark:ring-amber-500/40"
+                  : "w-2.5 bg-amber-200 dark:bg-zinc-700 hover:bg-amber-400 hover:scale-110"
               }`}
-              aria-label={`রিলস ${i + 1}`}
+              aria-label={`রিলস ${i + 1} নির্বাচন করুন`}
+              title={`রিলস ${i + 1}`}
             />
           ))}
         </div>
