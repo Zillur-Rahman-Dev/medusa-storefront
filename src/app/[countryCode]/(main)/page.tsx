@@ -46,7 +46,7 @@ export default async function Home() {
         queryParams: {
           limit: 100,
           fields:
-            "*categories,*collection,*thumbnail,*images,*variants,*variants.calculated_price",
+            "*categories,*collection,*thumbnail,*images,*variants,*variants.calculated_price,+metadata",
         },
       }),
       listCategories(),

@@ -77,7 +77,51 @@ export function parseVideoSource(rawUrl?: string): VideoSourceInfo {
     }
   }
 
-  // 4. Direct Video Stream (Cloudinary, AWS S3, BunnyCDN, MP4, WebM)
+  // 4. Cloudinary: Intelligent conversion for both Embed URLs and Direct MP4 links
+  // If user copied Cloudinary's player embed link: player.cloudinary.com/embed/?cloud_name=XXX&public_id=YYY
+  if (url.includes("player.cloudinary.com") || url.includes("cloudinary.com/embed")) {
+    try {
+      const parsedUrl = new URL(url)
+      const cloudName = parsedUrl.searchParams.get("cloud_name")
+      const publicId = parsedUrl.searchParams.get("public_id")
+      if (cloudName && publicId) {
+        const directMp4 = `https://res.cloudinary.com/${cloudName}/video/upload/${publicId}.mp4`
+        const autoPoster = `https://res.cloudinary.com/${cloudName}/video/upload/${publicId}.jpg`
+        return {
+          type: "direct",
+          rawUrl: directMp4,
+          embedUrl: directMp4,
+          autoPoster,
+        }
+      }
+    } catch {
+      const cloudMatch = url.match(/cloud_name=([a-zA-Z0-9_-]+)/)
+      const publicMatch = url.match(/public_id=([a-zA-Z0-9_-]+)/)
+      if (cloudMatch && publicMatch) {
+        const directMp4 = `https://res.cloudinary.com/${cloudMatch[1]}/video/upload/${publicMatch[1]}.mp4`
+        const autoPoster = `https://res.cloudinary.com/${cloudMatch[1]}/video/upload/${publicMatch[1]}.jpg`
+        return {
+          type: "direct",
+          rawUrl: directMp4,
+          embedUrl: directMp4,
+          autoPoster,
+        }
+      }
+    }
+  }
+
+  // If user provided a direct res.cloudinary.com link, automatically derive crisp first-frame JPG poster
+  if (url.includes("res.cloudinary.com") && url.includes("/video/upload/")) {
+    const autoPoster = url.replace(/\.(mp4|webm|mov|mkv)(\?.*)?$/i, ".jpg")
+    return {
+      type: "direct",
+      rawUrl: url,
+      embedUrl: url,
+      autoPoster,
+    }
+  }
+
+  // 5. Direct Video Stream (Cloudinary, AWS S3, BunnyCDN, MP4, WebM)
   return {
     type: "direct",
     rawUrl: url,
@@ -249,7 +293,7 @@ export default function VideoReels({
 
     // C. Live Medusa Admin Collection Products
     if (products && products.length > 0) {
-      return products.map((prod, idx) => {
+      const liveItems = products.map((prod, idx) => {
         const fallback = DEFAULT_REELS[idx % DEFAULT_REELS.length]
 
         // Check both `cloudinary_video_url` and `video_url` (YouTube, FB, etc.)
@@ -275,8 +319,9 @@ export default function VideoReels({
         const duration = prod.metadata?.duration || fallback.duration
 
         const posterUrl =
-          prod.thumbnail ||
+          prod.metadata?.poster_url ||
           parsedSource.autoPoster ||
+          prod.thumbnail ||
           fallback.posterUrl
 
         return {
@@ -299,6 +344,20 @@ export default function VideoReels({
           },
         }
       })
+
+      // If user has provided fewer than 5 reels in the collection, pad with default reels
+      // so the 5-card slider on desktop remains balanced, smooth, and complete!
+      if (liveItems.length < 5) {
+        const needed = 5 - liveItems.length
+        const padding = DEFAULT_REELS.slice(0, needed).map((r, i) => ({
+          ...r,
+          id: `pad_reel_${r.id}_${i}`,
+          videoSource: parseVideoSource(r.videoUrl),
+        }))
+        return [...liveItems, ...padding]
+      }
+
+      return liveItems
     }
 
     // D. Default Fallback with parsed source
