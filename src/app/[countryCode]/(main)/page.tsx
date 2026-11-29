@@ -45,9 +45,9 @@ export default async function Home() {
   let activeComboPromotion: StorePromotion | undefined
   let comboProducts: any[] = []
   let comboTitle = "ফ্যামিলি মেগা কম্বো প্যাকেজ"
-  let comboSubtitle = "খলিশা + সরিষা + লিচু মধুর পূর্ণাঙ্গ স্বাস্থ্য প্যাকেজ"
-  let comboDiscountBadge = "🎁 ১৫% স্পেশাল সাশ্রয়"
-  let comboFreeGiftNote = "🎁 সাথে পাচ্ছেন ১টি প্রিমিয়াম কাঠের মধুর চামচ সম্পূর্ণ ফ্রি!"
+  let comboSubtitle: string | undefined = undefined
+  let comboDiscountBadge: string | undefined = undefined
+  let comboFreeGiftNote: string | undefined = undefined
   let comboPriceOverride: number | undefined
   let comboOriginalOverride: number | undefined
 
@@ -245,20 +245,24 @@ export default async function Home() {
           comboSubtitle =
             meta.subheadline ||
             meta.subtitle ||
-            "খলিশা + সরিষা + লিচু মধুর পূর্ণাঙ্গ স্বাস্থ্য প্যাকেজ"
+            undefined
 
-          const discountVal = activeComboPromotion.application_method?.value || 15
+          const discountVal = activeComboPromotion.application_method?.value
           const isPercent =
             activeComboPromotion.application_method?.type === "percentage"
           comboDiscountBadge =
-            meta.discount_badge ||
-            (isPercent
-              ? `🎁 ${discountVal}% স্পেশাল সাশ্রয়`
-              : `🎁 ৳${discountVal} স্পেশাল সাশ্রয়`)
+            meta.discount_badge && String(meta.discount_badge).trim().length > 0
+              ? String(meta.discount_badge).trim()
+              : discountVal
+              ? isPercent
+                ? `🎁 ${discountVal}% স্পেশাল সাশ্রয়`
+                : `🎁 ৳${discountVal} স্পেশাল সাশ্রয়`
+              : undefined
 
           comboFreeGiftNote =
-            meta.free_gift_note ||
-            "🎁 সাথে পাচ্ছেন ১টি প্রিমিয়াম কাঠের মধুর চামচ সম্পূর্ণ ফ্রি!"
+            meta.free_gift_note && String(meta.free_gift_note).trim().length > 0
+              ? String(meta.free_gift_note).trim()
+              : undefined
 
           if (meta.combo_price) comboPriceOverride = Number(meta.combo_price)
           if (meta.original_price) comboOriginalOverride = Number(meta.original_price)

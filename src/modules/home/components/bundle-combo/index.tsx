@@ -25,11 +25,11 @@ const FALLBACK_HONEY_IMAGES = [
 export default function BundleCombo({
   products = [],
   title = "ফ্যামিলি মেগা কম্বো প্যাকেজ",
-  subtitle = "খলিশা + সরিষা + লিচু মধুর পূর্ণাঙ্গ স্বাস্থ্য প্যাকেজ",
-  discountBadge = "🎁 ১৫% স্পেশাল সাশ্রয়",
+  subtitle,
+  discountBadge,
   comboPrice,
   originalPrice,
-  freeGiftNote = "🎁 সাথে পাচ্ছেন ১টি প্রিমিয়াম কাঠের মধুর চামচ সম্পূর্ণ ফ্রি!",
+  freeGiftNote,
 }: BundleComboProps) {
   const [isAdding, setIsAdding] = useState(false)
   const [isAdded, setIsAdded] = useState(false)
@@ -91,21 +91,27 @@ export default function BundleCombo({
           {/* Header Row: Compact horizontal alignment */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-3 border-b border-amber-100 dark:border-zinc-800/80">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-[#0D7A53] text-white shadow-xs">
-                <Gift className="w-3 h-3 shrink-0" />
-                <span>{discountBadge}</span>
-              </span>
+              {discountBadge && discountBadge.trim().length > 0 && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-[#0D7A53] text-white shadow-xs">
+                  <Gift className="w-3 h-3 shrink-0" />
+                  <span>{discountBadge}</span>
+                </span>
+              )}
               <h2 className="text-base sm:text-lg md:text-xl font-black text-zinc-900 dark:text-white tracking-tight">
                 {title}
               </h2>
-              <span className="hidden md:inline text-xs text-zinc-400">•</span>
-              <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400 font-medium">
-                {subtitle}
-              </p>
+              {subtitle && subtitle.trim().length > 0 && (
+                <>
+                  <span className="hidden md:inline text-xs text-zinc-400">•</span>
+                  <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400 font-medium">
+                    {subtitle}
+                  </p>
+                </>
+              )}
             </div>
 
-            {/* Free Gift Pill */}
-            {freeGiftNote && (
+            {/* Free Gift Pill: Render ONLY if explicitly provided in metadata */}
+            {freeGiftNote && freeGiftNote.trim().length > 0 && (
               <span className="self-start sm:self-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-zinc-800 text-amber-900 dark:text-amber-300 border border-amber-200/70 dark:border-zinc-700 text-[11px] font-bold">
                 <Sparkles className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span className="truncate">{freeGiftNote}</span>
