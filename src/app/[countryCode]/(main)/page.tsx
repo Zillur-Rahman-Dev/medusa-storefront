@@ -285,22 +285,15 @@ export default async function Home() {
     console.error("Failed to fetch live home products from Medusa backend:", err)
   }
 
-  // Section Title for Categories (Handled from global/category metadata if provided)
-  let categorySectionTitle = "জনপ্রিয় ক্যাটাগরি"
+  // Section Title for Categories (Handled strictly via category_section_title metadata)
+  let categorySectionTitle: string | undefined = undefined
   const catWithSectionTitle = liveCategories.find(
-    (c) =>
-      c.metadata?.section_title ||
-      c.metadata?.categories_title ||
-      c.metadata?.category_section_title
+    (c) => c.metadata?.category_section_title
   )
-  if (catWithSectionTitle?.metadata) {
-    const metaTitle =
-      catWithSectionTitle.metadata.section_title ||
-      catWithSectionTitle.metadata.categories_title ||
+  if (catWithSectionTitle?.metadata?.category_section_title) {
+    categorySectionTitle = String(
       catWithSectionTitle.metadata.category_section_title
-    if (metaTitle && String(metaTitle).trim().length > 0) {
-      categorySectionTitle = String(metaTitle).trim()
-    }
+    ).trim()
   }
 
   return (

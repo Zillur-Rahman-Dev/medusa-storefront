@@ -14,19 +14,8 @@ type CategoryItem = {
   id: string
   name: string
   handle: string
-  image?: string | null
-  order: number
-}
-
-const FALLBACK_CATEGORY_IMAGES: Record<string, string> = {
-  "natural-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167286/c5582ba6-d0c3-43b3-afbf-57ead15f9b54_imgi_138_c9eefb3810ff098b0fc9651e2e21f012.jpg.jpg",
-  "sundarban-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167194/2f318c58-a2a2-48bc-80e6-56ccd4b5a553_imgi_176_1751782381-whatsapp-image-2025-07-05-at-9.47.28-pm.jpg.jpg",
-  "flower-honey":
-    "https://res.cloudinary.com/dqseoiw8p/raw/upload/v1794166098/e9b3e553-c496-419a-a1ca-e817d73045f1_imgi_176_1751782381-whatsapp-image-2025-07-05-at-9.47.28-pm.jpg",
-  "wild-hill-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167286/c5582ba6-d0c3-43b3-afbf-57ead15f9b54_imgi_138_c9eefb3810ff098b0fc9651e2e21f012.jpg.jpg",
+  image: string
+  rank: number
 }
 
 export default function FeaturedCategories({
@@ -40,24 +29,20 @@ export default function FeaturedCategories({
   // Ignored demo handles (apparel, merch, etc.)
   const ignoredHandles = ["shirts", "sweatshirts", "pants", "merch"]
 
-  // Determine section title: prop -> category metadata -> fallback (Only Title, no subtitle)
-  const metaSectionTitle = categories.find(
+  // Determine section title strictly from category_section_title metadata or prop
+  const metaCategoryWithTitle = categories.find(
     (c) =>
-      c.metadata?.section_title ||
-      c.metadata?.categories_title ||
-      c.metadata?.category_section_title ||
-      c.metadata?.section_heading
+      c.metadata?.category_section_title &&
+      String(c.metadata.category_section_title).trim().length > 0
   )
   const resolvedTitle =
     (title && title.trim().length > 0 && title.trim()) ||
-    (metaSectionTitle?.metadata?.section_title &&
-      String(metaSectionTitle.metadata.section_title).trim()) ||
-    (metaSectionTitle?.metadata?.categories_title &&
-      String(metaSectionTitle.metadata.categories_title).trim()) ||
-    (metaSectionTitle?.metadata?.category_section_title &&
-      String(metaSectionTitle.metadata.category_section_title).trim()) ||
+    (metaCategoryWithTitle?.metadata?.category_section_title &&
+      String(metaCategoryWithTitle.metadata.category_section_title).trim()) ||
     "জনপ্রিয় ক্যাটাগরি"
 
+  // Filter categories strictly: ONLY categories configured in Medusa Dashboard with image_url & active !== false
+  // NO default/fallback dummy data!
   const displayList: CategoryItem[] = categories
     .filter((cat) => {
       if (!cat || !cat.handle) return false
@@ -65,15 +50,19 @@ export default function FeaturedCategories({
 
       const meta = (cat.metadata || {}) as Record<string, any>
 
-      // Check if explicitly hidden via metadata
-      if (
-        meta.show_on_home === false ||
-        meta.show_on_home === "false" ||
-        meta.active === false ||
-        meta.active === "false" ||
-        meta.hide === true ||
-        meta.hide === "true"
-      ) {
+      // Hide if active is explicitly set to false: active === false or active === "false"
+      if (meta.active === false || meta.active === "false") {
+        return false
+      }
+
+      // If layout is explicitly specified and not category_section, ignore
+      if (meta.layout && String(meta.layout).trim() !== "category_section") {
+        return false
+      }
+
+      // Strict metadata requirement: image_url MUST be provided in metadata (No default dummy data)
+      const imageUrl = meta.image_url || meta.image
+      if (!imageUrl || String(imageUrl).trim().length === 0) {
         return false
       }
 
@@ -81,30 +70,20 @@ export default function FeaturedCategories({
     })
     .map((cat) => {
       const meta = (cat.metadata || {}) as Record<string, any>
-      // Name is strictly the category name
       const name = cat.name ? cat.name.trim() : (meta.title || meta.name || "").trim()
-
-      // Image is primarily handled via category metadata, with robust fallback
-      const image =
-        meta.image ||
-        meta.image_url ||
-        meta.thumbnail ||
-        meta.icon ||
-        cat.products?.[0]?.thumbnail ||
-        FALLBACK_CATEGORY_IMAGES[cat.handle] ||
-        "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167286/c5582ba6-d0c3-43b3-afbf-57ead15f9b54_imgi_138_c9eefb3810ff098b0fc9651e2e21f012.jpg.jpg"
-
-      const order = Number(meta.order ?? meta.rank ?? cat.rank ?? 99)
+      const imageUrl = String(meta.image_url || meta.image).trim()
+      const rank = typeof cat.rank === "number" ? cat.rank : 99
 
       return {
         id: cat.id,
         name,
         handle: cat.handle,
-        image,
-        order,
+        image: imageUrl,
+        rank,
       }
     })
-    .sort((a, b) => a.order - b.order)
+    // Sort strictly by Medusa Admin "Edit ranking" drag & drop rank
+    .sort((a, b) => a.rank - b.rank)
 
   // Update scroll buttons visibility
   const checkScroll = () => {
@@ -135,6 +114,7 @@ export default function FeaturedCategories({
     }
   }
 
+  // If no category has been configured with image_url in backend metadata, hide section completely
   if (displayList.length === 0) {
     return null
   }
@@ -223,7 +203,7 @@ export default function FeaturedCategories({
                 {/* Squircle Card Container (Image ONLY inside the card) */}
                 <div className="w-[70px] h-[70px] sm:w-[82px] sm:h-[82px] md:w-[92px] md:h-[92px] rounded-2xl bg-white dark:bg-zinc-900 border border-stone-200/90 dark:border-zinc-800 shadow-2xs group-hover:shadow-md group-hover:border-amber-400 dark:group-hover:border-amber-500/80 transition-all duration-200 flex items-center justify-center p-2.5 group-hover:-translate-y-1">
                   <img
-                    src={cat.image || undefined}
+                    src={cat.image}
                     alt={cat.name}
                     className="w-11 h-11 sm:w-13 sm:h-13 md:w-15 md:h-15 object-contain transition-transform duration-300 group-hover:scale-110 drop-shadow-2xs"
                     loading="lazy"
