@@ -41,7 +41,7 @@ export default function FeaturedCategories({
       String(metaCategoryWithTitle.metadata.category_section_title).trim()) ||
     "জনপ্রিয় ক্যাটাগরি"
 
-  // Filter categories strictly: ONLY categories configured in Medusa Dashboard with image_url & active !== false
+  // Filter categories strictly: ONLY categories configured in Medusa Dashboard with layout === "categories" and image_url
   // NO default/fallback dummy data!
   const displayList: CategoryItem[] = categories
     .filter((cat) => {
@@ -50,13 +50,8 @@ export default function FeaturedCategories({
 
       const meta = (cat.metadata || {}) as Record<string, any>
 
-      // Hide if active is explicitly set to false: active === false or active === "false"
-      if (meta.active === false || meta.active === "false") {
-        return false
-      }
-
-      // If layout is explicitly specified and not category_section, ignore
-      if (meta.layout && String(meta.layout).trim() !== "category_section") {
+      // Must have layout: "categories"
+      if (String(meta.layout || "").trim().toLowerCase() !== "categories") {
         return false
       }
 
