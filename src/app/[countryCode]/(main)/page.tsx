@@ -50,9 +50,10 @@ export default async function Home() {
   let comboFreeGiftNote: string | undefined = undefined
   let comboPriceOverride: number | undefined
   let comboOriginalOverride: number | undefined
+  let storeMetadata: Record<string, any> = {}
 
   try {
-    const [productsRes, categoriesRes, collectionsRes, promotionsRes] = await Promise.allSettled([
+    const [productsRes, categoriesRes, collectionsRes, promotionsRes, storeRes] = await Promise.allSettled([
       listProducts({
         countryCode: "bd",
         queryParams: {
@@ -64,7 +65,17 @@ export default async function Home() {
       listCategories(),
       listCollections({ limit: "50", fields: "*products,+metadata" }),
       listPromotions(),
+      sdk.client
+        .fetch<{ store?: any }>(`/store/store`, {
+          method: "GET",
+          next: { tags: ["store-metadata"], revalidate: 60 },
+        })
+        .catch(() => null),
     ])
+
+    if (storeRes.status === "fulfilled" && storeRes.value?.store?.metadata) {
+      storeMetadata = storeRes.value.store.metadata as Record<string, any>
+    }
 
     if (categoriesRes.status === "fulfilled" && categoriesRes.value) {
       liveCategories = categoriesRes.value
@@ -285,15 +296,21 @@ export default async function Home() {
     console.error("Failed to fetch live home products from Medusa backend:", err)
   }
 
-  // Section Title for Categories (Handled strictly via category_section_title metadata)
-  let categorySectionTitle: string | undefined = undefined
-  const catWithSectionTitle = liveCategories.find(
-    (c) => c.metadata?.category_section_title
-  )
-  if (catWithSectionTitle?.metadata?.category_section_title) {
-    categorySectionTitle = String(
-      catWithSectionTitle.metadata.category_section_title
-    ).trim()
+  // Section Title for Categories (Handled via Store metadata or Category metadata)
+  let categorySectionTitle: string | undefined =
+    storeMetadata.category_section_title ||
+    storeMetadata.categories_title ||
+    undefined
+
+  if (!categorySectionTitle) {
+    const catWithSectionTitle = liveCategories.find(
+      (c) => c.metadata?.category_section_title
+    )
+    if (catWithSectionTitle?.metadata?.category_section_title) {
+      categorySectionTitle = String(
+        catWithSectionTitle.metadata.category_section_title
+      ).trim()
+    }
   }
 
   return (
@@ -302,7 +319,11 @@ export default async function Home() {
       <Hero />
 
       {/* 2. Featured Categories (Live from Medusa Dashboard) */}
-      <FeaturedCategories categories={liveCategories} title={categorySectionTitle} />
+      <FeaturedCategories
+        categories={liveCategories}
+        title={categorySectionTitle}
+        storeMetadata={storeMetadata}
+      />
 
       {/* 2.1 Dynamic Promotion Combo Package (Controlled 100% via Medusa Admin Promotions) */}
       {activeComboPromotion && comboProducts.length > 0 && (

@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react"
 interface FeaturedCategoriesProps {
   categories?: HttpTypes.StoreProductCategory[]
   title?: string
+  storeMetadata?: Record<string, any>
 }
 
 type CategoryItem = {
@@ -21,6 +22,7 @@ type CategoryItem = {
 export default function FeaturedCategories({
   categories = [],
   title,
+  storeMetadata,
 }: FeaturedCategoriesProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [canScrollLeft, setCanScrollLeft] = useState(false)
@@ -29,7 +31,7 @@ export default function FeaturedCategories({
   // Ignored demo handles (apparel, merch, etc.)
   const ignoredHandles = ["shirts", "sweatshirts", "pants", "merch"]
 
-  // Determine section title strictly from category_section_title metadata or prop
+  // Determine section title: prop -> store metadata -> category metadata -> fallback
   const metaCategoryWithTitle = categories.find(
     (c) =>
       c.metadata?.category_section_title &&
@@ -37,12 +39,15 @@ export default function FeaturedCategories({
   )
   const resolvedTitle =
     (title && title.trim().length > 0 && title.trim()) ||
+    (storeMetadata?.category_section_title &&
+      String(storeMetadata.category_section_title).trim()) ||
     (metaCategoryWithTitle?.metadata?.category_section_title &&
       String(metaCategoryWithTitle.metadata.category_section_title).trim()) ||
     "জনপ্রিয় ক্যাটাগরি"
 
-  // Filter categories strictly: ONLY categories configured in Medusa Dashboard with layout === "categories" and image_url
-  // NO default/fallback dummy data!
+  // Filter categories strictly:
+  // Each category only needs `image_url` in metadata (no need to write layout on every single category!)
+  // If layout is specified on store or category, it is respected.
   const displayList: CategoryItem[] = categories
     .filter((cat) => {
       if (!cat || !cat.handle) return false
@@ -50,8 +55,17 @@ export default function FeaturedCategories({
 
       const meta = (cat.metadata || {}) as Record<string, any>
 
-      // Must have layout: "categories"
-      if (String(meta.layout || "").trim().toLowerCase() !== "categories") {
+      // Skip if explicitly marked inactive
+      if (meta.active === false || meta.active === "false") {
+        return false
+      }
+
+      // If category has a specific layout assigned that is NOT categories, skip
+      if (
+        meta.layout &&
+        String(meta.layout).trim().toLowerCase() !== "categories" &&
+        String(meta.layout).trim().toLowerCase() !== "category_section"
+      ) {
         return false
       }
 
