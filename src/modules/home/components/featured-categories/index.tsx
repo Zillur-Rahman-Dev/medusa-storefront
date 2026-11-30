@@ -60,8 +60,12 @@ export default function FeaturedCategories({
   title,
 }: FeaturedCategoriesProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
+  const itemRefs = useRef<(HTMLAnchorElement | null)[]>([])
+
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
 
   // Ignored demo handles (apparel, merch, etc.)
   const ignoredHandles = ["shirts", "sweatshirts", "pants", "merch"]
@@ -156,6 +160,23 @@ export default function FeaturedCategories({
   // Check if categories count is small (e.g. 4-6 categories for a new store)
   const isFewCategories = displayList.length <= 6
 
+  // Select category and scroll into view
+  const selectCategory = (index: number) => {
+    setSelectedIndex(index)
+    const itemEl = itemRefs.current[index]
+    if (itemEl && scrollRef.current) {
+      const container = scrollRef.current
+      const itemLeft = itemEl.offsetLeft
+      const itemWidth = itemEl.offsetWidth
+      const containerWidth = container.offsetWidth
+      const targetScroll = itemLeft - containerWidth / 2 + itemWidth / 2
+      container.scrollTo({ left: targetScroll, behavior: "smooth" })
+    }
+  }
+
+  // Active dot index: hovered category takes priority, then selected category, default to 0
+  const activeDotIndex = hoveredIndex !== null ? hoveredIndex : (selectedIndex ?? 0)
+
   // Update scroll buttons visibility (for large overflow catalogs)
   const checkScroll = () => {
     if (scrollRef.current) {
@@ -237,46 +258,80 @@ export default function FeaturedCategories({
               msOverflowStyle: "none",
             }}
           >
-            {displayList.map((cat) => (
-              <LocalizedClientLink
-                key={cat.id}
-                href={`/categories/${cat.handle}`}
-                className={`group flex flex-col items-center text-center transition-all ${
-                  isFewCategories
-                    ? "w-[82px] sm:w-[104px] md:w-[124px] shrink-0"
-                    : "w-[78px] sm:w-[92px] md:w-[104px] shrink-0"
-                }`}
-              >
-                {/* Squircle Card Container: Hover hides border and upscales image */}
-                <div className="w-[74px] h-[74px] sm:w-[86px] sm:h-[86px] md:w-[96px] md:h-[96px] rounded-2xl bg-white dark:bg-zinc-900 border border-stone-200/90 dark:border-zinc-800 shadow-2xs group-hover:border-transparent dark:group-hover:border-transparent group-hover:shadow-md transition-all duration-300 flex items-center justify-center p-2.5 sm:p-3 group-hover:-translate-y-1">
-                  <img
-                    src={cat.image || undefined}
-                    alt={cat.name}
-                    className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 object-contain transition-transform duration-300 ease-out group-hover:scale-125 drop-shadow-2xs"
-                    loading="lazy"
-                  />
-                </div>
+            {displayList.map((cat, idx) => {
+              const isHovered = hoveredIndex === idx
+              const isSelected = selectedIndex === idx
+              const isActive = isHovered || isSelected
 
-                {/* Category Title OUTSIDE & BELOW the card (Allows clean 2-line wrap) */}
-                <span className="mt-2 text-xs sm:text-[13px] font-semibold text-zinc-800 dark:text-zinc-200 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors line-clamp-2 max-w-full px-0.5 leading-snug">
-                  {cat.name}
-                </span>
-              </LocalizedClientLink>
-            ))}
+              return (
+                <LocalizedClientLink
+                  key={cat.id}
+                  ref={(el: HTMLAnchorElement | null) => {
+                    itemRefs.current[idx] = el
+                  }}
+                  href={`/categories/${cat.handle}`}
+                  onMouseEnter={() => setHoveredIndex(idx)}
+                  onMouseLeave={() => setHoveredIndex(null)}
+                  onClick={() => setSelectedIndex(idx)}
+                  className={`group flex flex-col items-center text-center transition-all ${
+                    isFewCategories
+                      ? "w-[82px] sm:w-[104px] md:w-[124px] shrink-0"
+                      : "w-[78px] sm:w-[92px] md:w-[104px] shrink-0"
+                  }`}
+                >
+                  {/* Squircle Card Container: Hover/Select hides the card box completely (no bg, no border, no shadow), only upscaled image remains */}
+                  <div
+                    className={`w-[74px] h-[74px] sm:w-[86px] sm:h-[86px] md:w-[96px] md:h-[96px] rounded-2xl flex items-center justify-center p-2.5 sm:p-3 transition-all duration-300 ${
+                      isActive
+                        ? "bg-transparent border-transparent shadow-none -translate-y-1.5"
+                        : "bg-white dark:bg-zinc-900 border border-stone-200/90 dark:border-zinc-800 shadow-2xs group-hover:bg-transparent dark:group-hover:bg-transparent group-hover:border-transparent dark:group-hover:border-transparent group-hover:shadow-none group-hover:-translate-y-1.5"
+                    }`}
+                  >
+                    <img
+                      src={cat.image || undefined}
+                      alt={cat.name}
+                      className={`w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 object-contain transition-transform duration-300 ease-out drop-shadow-sm ${
+                        isActive
+                          ? "scale-[1.35] sm:scale-[1.4]"
+                          : "scale-100 group-hover:scale-[1.35] sm:group-hover:scale-[1.4]"
+                      }`}
+                      loading="lazy"
+                    />
+                  </div>
+
+                  {/* Category Title OUTSIDE & BELOW the card */}
+                  <span
+                    className={`mt-2 text-xs sm:text-[13px] line-clamp-2 max-w-full px-0.5 leading-snug transition-colors ${
+                      isActive
+                        ? "font-bold text-amber-600 dark:text-amber-400"
+                        : "font-semibold text-zinc-800 dark:text-zinc-200 group-hover:text-amber-600 dark:group-hover:text-amber-400"
+                    }`}
+                  >
+                    {cat.name}
+                  </span>
+                </LocalizedClientLink>
+              )
+            })}
           </div>
 
-          {/* Fixed Bottom Dots Indicator */}
+          {/* Fixed Bottom Dots Indicator: Clicking any dot selects that category */}
           <div className="flex items-center justify-center gap-1.5 mt-3 sm:mt-3.5">
-            {displayList.map((c, idx) => (
-              <span
-                key={`dot-${c.id || idx}`}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  idx === 0
-                    ? "w-4 bg-amber-500 shadow-2xs"
-                    : "w-1.5 bg-stone-300 dark:bg-zinc-700"
-                }`}
-              />
-            ))}
+            {displayList.map((c, idx) => {
+              const isCurrentActive = activeDotIndex === idx
+              return (
+                <button
+                  key={`dot-${c.id || idx}`}
+                  type="button"
+                  onClick={() => selectCategory(idx)}
+                  aria-label={`Select ${c.name}`}
+                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer p-0 border-0 focus:outline-hidden ${
+                    isCurrentActive
+                      ? "w-4 bg-amber-500 shadow-2xs"
+                      : "w-1.5 bg-stone-300 dark:bg-zinc-700 hover:bg-amber-400/80"
+                  }`}
+                />
+              )
+            })}
           </div>
         </div>
       </div>
