@@ -285,13 +285,31 @@ export default async function Home() {
     console.error("Failed to fetch live home products from Medusa backend:", err)
   }
 
+  // Section Title for Categories (Handled from global/category metadata if provided)
+  let categorySectionTitle = "জনপ্রিয় ক্যাটাগরি"
+  const catWithSectionTitle = liveCategories.find(
+    (c) =>
+      c.metadata?.section_title ||
+      c.metadata?.categories_title ||
+      c.metadata?.category_section_title
+  )
+  if (catWithSectionTitle?.metadata) {
+    const metaTitle =
+      catWithSectionTitle.metadata.section_title ||
+      catWithSectionTitle.metadata.categories_title ||
+      catWithSectionTitle.metadata.category_section_title
+    if (metaTitle && String(metaTitle).trim().length > 0) {
+      categorySectionTitle = String(metaTitle).trim()
+    }
+  }
+
   return (
     <>
       {/* 1. Dual-Banner Hero Section */}
       <Hero />
 
       {/* 2. Featured Categories (Live from Medusa Dashboard) */}
-      <FeaturedCategories categories={liveCategories} />
+      <FeaturedCategories categories={liveCategories} title={categorySectionTitle} />
 
       {/* 2.1 Dynamic Promotion Combo Package (Controlled 100% via Medusa Admin Promotions) */}
       {activeComboPromotion && comboProducts.length > 0 && (

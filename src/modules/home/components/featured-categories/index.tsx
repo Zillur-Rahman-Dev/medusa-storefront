@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react"
 
 interface FeaturedCategoriesProps {
   categories?: HttpTypes.StoreProductCategory[]
+  title?: string
 }
 
 type CategoryItem = {
@@ -14,32 +15,57 @@ type CategoryItem = {
   name: string
   handle: string
   image?: string | null
-  icon?: string | null
-  tag?: string | null
   order: number
 }
 
-export default function FeaturedCategories({ categories = [] }: FeaturedCategoriesProps) {
+const FALLBACK_CATEGORY_IMAGES: Record<string, string> = {
+  "natural-honey":
+    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167286/c5582ba6-d0c3-43b3-afbf-57ead15f9b54_imgi_138_c9eefb3810ff098b0fc9651e2e21f012.jpg.jpg",
+  "sundarban-honey":
+    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167194/2f318c58-a2a2-48bc-80e6-56ccd4b5a553_imgi_176_1751782381-whatsapp-image-2025-07-05-at-9.47.28-pm.jpg.jpg",
+  "flower-honey":
+    "https://res.cloudinary.com/dqseoiw8p/raw/upload/v1794166098/e9b3e553-c496-419a-a1ca-e817d73045f1_imgi_176_1751782381-whatsapp-image-2025-07-05-at-9.47.28-pm.jpg",
+  "wild-hill-honey":
+    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167286/c5582ba6-d0c3-43b3-afbf-57ead15f9b54_imgi_138_c9eefb3810ff098b0fc9651e2e21f012.jpg.jpg",
+}
+
+export default function FeaturedCategories({
+  categories = [],
+  title,
+}: FeaturedCategoriesProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
 
-  // 1. Strict Metadata Filter:
-  // "all info category metadata theke handle hobe metadata te kono info na thakle froentend a show korbe na"
+  // Ignored demo handles (apparel, merch, etc.)
   const ignoredHandles = ["shirts", "sweatshirts", "pants", "merch"]
+
+  // Determine section title: prop -> category metadata -> fallback (Only Title, no subtitle)
+  const metaSectionTitle = categories.find(
+    (c) =>
+      c.metadata?.section_title ||
+      c.metadata?.categories_title ||
+      c.metadata?.category_section_title ||
+      c.metadata?.section_heading
+  )
+  const resolvedTitle =
+    (title && title.trim().length > 0 && title.trim()) ||
+    (metaSectionTitle?.metadata?.section_title &&
+      String(metaSectionTitle.metadata.section_title).trim()) ||
+    (metaSectionTitle?.metadata?.categories_title &&
+      String(metaSectionTitle.metadata.categories_title).trim()) ||
+    (metaSectionTitle?.metadata?.category_section_title &&
+      String(metaSectionTitle.metadata.category_section_title).trim()) ||
+    "জনপ্রিয় ক্যাটাগরি"
 
   const displayList: CategoryItem[] = categories
     .filter((cat) => {
       if (!cat || !cat.handle) return false
       if (ignoredHandles.includes(cat.handle.toLowerCase())) return false
 
-      const meta = cat.metadata
-      // If metadata is null, undefined, or empty object -> DO NOT SHOW
-      if (!meta || typeof meta !== "object" || Object.keys(meta).length === 0) {
-        return false
-      }
+      const meta = (cat.metadata || {}) as Record<string, any>
 
-      // If explicitly hidden via metadata
+      // Check if explicitly hidden via metadata
       if (
         meta.show_on_home === false ||
         meta.show_on_home === "false" ||
@@ -51,27 +77,30 @@ export default function FeaturedCategories({ categories = [] }: FeaturedCategori
         return false
       }
 
-      // Ensure at least one meaningful metadata key is provided
-      const nonNullKeys = Object.keys(meta).filter(
-        (k) => meta[k] !== null && meta[k] !== undefined && String(meta[k]).trim() !== ""
-      )
-      return nonNullKeys.length > 0
+      return true
     })
     .map((cat) => {
       const meta = (cat.metadata || {}) as Record<string, any>
-      const customTitle = meta.title || meta.name || cat.name || ""
-      const image = meta.image || meta.image_url || meta.thumbnail || null
-      const icon = meta.icon || null
-      const tag = meta.tag || meta.subtitle || meta.badge || null
+      // Name is strictly the category name
+      const name = cat.name ? cat.name.trim() : (meta.title || meta.name || "").trim()
+
+      // Image is primarily handled via category metadata, with robust fallback
+      const image =
+        meta.image ||
+        meta.image_url ||
+        meta.thumbnail ||
+        meta.icon ||
+        cat.products?.[0]?.thumbnail ||
+        FALLBACK_CATEGORY_IMAGES[cat.handle] ||
+        "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167286/c5582ba6-d0c3-43b3-afbf-57ead15f9b54_imgi_138_c9eefb3810ff098b0fc9651e2e21f012.jpg.jpg"
+
       const order = Number(meta.order ?? meta.rank ?? cat.rank ?? 99)
 
       return {
         id: cat.id,
-        name: String(customTitle).trim(),
+        name,
         handle: cat.handle,
         image,
-        icon,
-        tag,
         order,
       }
     })
@@ -106,21 +135,20 @@ export default function FeaturedCategories({ categories = [] }: FeaturedCategori
     }
   }
 
-  // If no category has metadata configured, hide the section completely
   if (displayList.length === 0) {
     return null
   }
 
   return (
-    <section className="py-4 sm:py-5 bg-stone-50/50 dark:bg-zinc-950/40 border-b border-stone-200/60 dark:border-zinc-800 transition-colors">
+    <section className="py-3 sm:py-4.5 bg-[#FCFBF8] dark:bg-zinc-950/40 border-b border-stone-200/60 dark:border-zinc-800 transition-colors">
       <div className="content-container">
-        {/* Compact, modern header */}
-        <div className="flex items-center justify-between mb-3 sm:mb-4">
-          <h2 className="text-base sm:text-lg font-black text-zinc-900 dark:text-zinc-100 tracking-tight">
-            জনপ্রিয় ক্যাটাগরি
+        {/* Header Row: ONLY Section Title & Navigation Arrows (No subtitle, no description, vertically small) */}
+        <div className="flex items-center justify-between mb-2.5 sm:mb-3.5">
+          <h2 className="text-base sm:text-lg md:text-xl font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">
+            {resolvedTitle}
           </h2>
 
-          {/* Desktop Navigation Arrows (Image 2 Style) */}
+          {/* Desktop Navigation Arrows */}
           <div className="hidden sm:flex items-center gap-1.5">
             <button
               type="button"
@@ -130,7 +158,7 @@ export default function FeaturedCategories({ categories = [] }: FeaturedCategori
               className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
                 canScrollLeft
                   ? "bg-amber-500 hover:bg-amber-600 text-white shadow-xs active:scale-95 cursor-pointer"
-                  : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600 cursor-not-allowed opacity-50"
+                  : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600 cursor-not-allowed opacity-40"
               }`}
             >
               <ChevronLeft className="w-4 h-4" />
@@ -143,7 +171,7 @@ export default function FeaturedCategories({ categories = [] }: FeaturedCategori
               className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
                 canScrollRight
                   ? "bg-amber-500 hover:bg-amber-600 text-white shadow-xs active:scale-95 cursor-pointer"
-                  : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600 cursor-not-allowed opacity-50"
+                  : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600 cursor-not-allowed opacity-40"
               }`}
             >
               <ChevronRight className="w-4 h-4" />
@@ -151,7 +179,7 @@ export default function FeaturedCategories({ categories = [] }: FeaturedCategori
           </div>
         </div>
 
-        {/* Categories Carousel Slider (Image 2 Compact Squircle Design) */}
+        {/* Categories Carousel Slider (Squircle Card Container + Outside Below Title) */}
         <div className="relative group/carousel">
           {/* Mobile floating left arrow */}
           {canScrollLeft && (
@@ -159,7 +187,7 @@ export default function FeaturedCategories({ categories = [] }: FeaturedCategori
               type="button"
               onClick={() => handleScroll("left")}
               aria-label="Scroll left"
-              className="sm:hidden absolute left-0 top-[38px] -translate-y-1/2 -translate-x-1 z-10 w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center shadow-md active:scale-90"
+              className="sm:hidden absolute left-0 top-[36px] -translate-y-1/2 -translate-x-1 z-10 w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center shadow-md active:scale-90"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
@@ -171,7 +199,7 @@ export default function FeaturedCategories({ categories = [] }: FeaturedCategori
               type="button"
               onClick={() => handleScroll("right")}
               aria-label="Scroll right"
-              className="sm:hidden absolute right-0 top-[38px] -translate-y-1/2 translate-x-1 z-10 w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center shadow-md active:scale-90"
+              className="sm:hidden absolute right-0 top-[36px] -translate-y-1/2 translate-x-1 z-10 w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center shadow-md active:scale-90"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -179,59 +207,35 @@ export default function FeaturedCategories({ categories = [] }: FeaturedCategori
 
           <div
             ref={scrollRef}
-            className="flex items-start gap-3 sm:gap-4 overflow-x-auto scrollbar-none no-scrollbar pb-1 pt-1 scroll-smooth -mx-2 px-2 sm:mx-0 sm:px-0"
+            className="flex items-start gap-3 sm:gap-4 overflow-x-auto scrollbar-none no-scrollbar pb-1 pt-0.5 scroll-smooth -mx-2 px-2 sm:mx-0 sm:px-0"
             style={{
               WebkitOverflowScrolling: "touch",
               scrollbarWidth: "none",
               msOverflowStyle: "none",
             }}
           >
-            {displayList.map((cat) => {
-              const isImage = Boolean(
-                cat.image || (cat.icon && (cat.icon.startsWith("http") || cat.icon.startsWith("/")))
-              )
-              const imgSrc = cat.image || (isImage ? cat.icon : null)
+            {displayList.map((cat) => (
+              <LocalizedClientLink
+                key={cat.id}
+                href={`/categories/${cat.handle}`}
+                className="group flex flex-col items-center shrink-0 w-[78px] sm:w-[92px] md:w-[104px] text-center transition-all"
+              >
+                {/* Squircle Card Container (Image ONLY inside the card) */}
+                <div className="w-[70px] h-[70px] sm:w-[82px] sm:h-[82px] md:w-[92px] md:h-[92px] rounded-2xl bg-white dark:bg-zinc-900 border border-stone-200/90 dark:border-zinc-800 shadow-2xs group-hover:shadow-md group-hover:border-amber-400 dark:group-hover:border-amber-500/80 transition-all duration-200 flex items-center justify-center p-2.5 group-hover:-translate-y-1">
+                  <img
+                    src={cat.image || undefined}
+                    alt={cat.name}
+                    className="w-11 h-11 sm:w-13 sm:h-13 md:w-15 md:h-15 object-contain transition-transform duration-300 group-hover:scale-110 drop-shadow-2xs"
+                    loading="lazy"
+                  />
+                </div>
 
-              return (
-                <LocalizedClientLink
-                  key={cat.id}
-                  href={`/categories/${cat.handle}`}
-                  className="group flex flex-col items-center shrink-0 w-[84px] sm:w-[100px] md:w-[112px] text-center transition-transform"
-                >
-                  {/* Squircle Card Container (Image 2 style) */}
-                  <div className="w-[76px] h-[76px] sm:w-[90px] sm:h-[90px] md:w-[100px] md:h-[100px] rounded-2xl sm:rounded-3xl bg-white dark:bg-zinc-900 border border-stone-200/90 dark:border-zinc-800 shadow-2xs group-hover:shadow-md group-hover:border-amber-400 dark:group-hover:border-amber-500 transition-all duration-200 flex items-center justify-center p-2.5 sm:p-3 group-hover:scale-105">
-                    {imgSrc ? (
-                      <img
-                        src={imgSrc}
-                        alt={cat.name}
-                        className="w-12 h-12 sm:w-16 sm:h-16 md:w-18 md:h-18 object-contain drop-shadow-2xs transition-transform duration-300 group-hover:scale-110"
-                        loading="lazy"
-                      />
-                    ) : cat.icon ? (
-                      <span className="text-2xl sm:text-3xl md:text-4xl select-none transition-transform duration-300 group-hover:scale-110">
-                        {cat.icon}
-                      </span>
-                    ) : (
-                      <span className="text-2xl sm:text-3xl md:text-4xl select-none transition-transform duration-300 group-hover:scale-110">
-                        🍯
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Category Title below card */}
-                  <span className="text-xs sm:text-[13px] font-semibold text-zinc-800 dark:text-zinc-200 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors mt-2 line-clamp-1 max-w-full">
-                    {cat.name}
-                  </span>
-
-                  {/* Optional Metadata Subtitle / Tag (Only shown if provided in metadata) */}
-                  {cat.tag && (
-                    <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium line-clamp-1 -mt-0.5 max-w-full">
-                      {cat.tag}
-                    </span>
-                  )}
-                </LocalizedClientLink>
-              )
-            })}
+                {/* Category Title OUTSIDE & BELOW the card */}
+                <span className="mt-2 text-xs sm:text-[13px] font-semibold text-zinc-800 dark:text-zinc-200 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors line-clamp-1 max-w-full px-0.5">
+                  {cat.name}
+                </span>
+              </LocalizedClientLink>
+            ))}
           </div>
         </div>
       </div>
