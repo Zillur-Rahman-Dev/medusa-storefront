@@ -50,10 +50,9 @@ export default async function Home() {
   let comboFreeGiftNote: string | undefined = undefined
   let comboPriceOverride: number | undefined
   let comboOriginalOverride: number | undefined
-  let storeMetadata: Record<string, any> = {}
 
   try {
-    const [productsRes, categoriesRes, collectionsRes, promotionsRes, storeRes] = await Promise.allSettled([
+    const [productsRes, categoriesRes, collectionsRes, promotionsRes] = await Promise.allSettled([
       listProducts({
         countryCode: "bd",
         queryParams: {
@@ -65,17 +64,7 @@ export default async function Home() {
       listCategories(),
       listCollections({ limit: "50", fields: "*products,+metadata" }),
       listPromotions(),
-      sdk.client
-        .fetch<{ store?: any }>(`/store/store`, {
-          method: "GET",
-          next: { tags: ["store-metadata"], revalidate: 60 },
-        })
-        .catch(() => null),
     ])
-
-    if (storeRes.status === "fulfilled" && storeRes.value?.store?.metadata) {
-      storeMetadata = storeRes.value.store.metadata as Record<string, any>
-    }
 
     if (categoriesRes.status === "fulfilled" && categoriesRes.value) {
       liveCategories = categoriesRes.value
@@ -296,20 +285,21 @@ export default async function Home() {
     console.error("Failed to fetch live home products from Medusa backend:", err)
   }
 
-  // Section Title for Categories (Handled via Store metadata or Category metadata)
-  let categorySectionTitle: string | undefined =
-    storeMetadata.category_section_title ||
-    storeMetadata.categories_title ||
-    undefined
-
-  if (!categorySectionTitle) {
-    const catWithSectionTitle = liveCategories.find(
-      (c) => c.metadata?.category_section_title
-    )
-    if (catWithSectionTitle?.metadata?.category_section_title) {
-      categorySectionTitle = String(
-        catWithSectionTitle.metadata.category_section_title
-      ).trim()
+  // Section Title for Categories (Handled from global/category metadata if provided)
+  let categorySectionTitle = "জনপ্রিয় ক্যাটাগরি"
+  const catWithSectionTitle = liveCategories.find(
+    (c) =>
+      c.metadata?.section_title ||
+      c.metadata?.categories_title ||
+      c.metadata?.category_section_title
+  )
+  if (catWithSectionTitle?.metadata) {
+    const metaTitle =
+      catWithSectionTitle.metadata.section_title ||
+      catWithSectionTitle.metadata.categories_title ||
+      catWithSectionTitle.metadata.category_section_title
+    if (metaTitle && String(metaTitle).trim().length > 0) {
+      categorySectionTitle = String(metaTitle).trim()
     }
   }
 
@@ -319,11 +309,7 @@ export default async function Home() {
       <Hero />
 
       {/* 2. Featured Categories (Live from Medusa Dashboard) */}
-      <FeaturedCategories
-        categories={liveCategories}
-        title={categorySectionTitle}
-        storeMetadata={storeMetadata}
-      />
+      <FeaturedCategories categories={liveCategories} title={categorySectionTitle} />
 
       {/* 2.1 Dynamic Promotion Combo Package (Controlled 100% via Medusa Admin Promotions) */}
       {activeComboPromotion && comboProducts.length > 0 && (
