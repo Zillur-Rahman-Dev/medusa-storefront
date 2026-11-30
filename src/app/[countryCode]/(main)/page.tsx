@@ -8,7 +8,6 @@ import NaturalHoneySlider from "@modules/home/components/natural-honey-slider"
 import HoneyShelves from "@modules/home/components/honey-shelves"
 import PanoramaBanner from "@modules/home/components/panorama-banner"
 import AllHoneyGrid from "@modules/home/components/all-honey-grid"
-import HoneyGuide from "@modules/home/components/honey-guide"
 import Testimonials from "@modules/home/components/testimonials"
 import FAQ from "@modules/home/components/faq"
 import DynamicSectionRenderer, {
@@ -352,9 +351,6 @@ export default async function Home() {
       <AllHoneyGrid
         products={allHoneyItems.length > 0 ? allHoneyItems : undefined}
       />
-
-      {/* 8. Honey Characteristics & Health Benefits Guide */}
-      <HoneyGuide />
 
       {/* 9. Verified Customer Reviews & Testimonials */}
       <Testimonials />
