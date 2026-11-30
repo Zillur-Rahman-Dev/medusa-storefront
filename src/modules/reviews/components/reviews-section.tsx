@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { Star, Plus } from "lucide-react"
 import { ReviewItem } from "../types"
 import ReviewCard from "./review-card"
@@ -102,7 +102,11 @@ export default function ReviewsSection({
   const [reviews, setReviews] = useState<ReviewItem[]>(DEFAULT_REVIEWS)
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false)
   const [filterRating, setFilterRating] = useState<number | null>(null)
-  const [visibleCount, setVisibleCount] = useState<number>(6)
+  const [activeIndex, setActiveIndex] = useState<number>(0)
+  const [isPaused, setIsPaused] = useState<boolean>(false)
+
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([])
 
   // Fetch dynamic reviews from Neon DB (via Next.js /api/reviews) with fallbacks
   useEffect(() => {
@@ -145,7 +149,6 @@ export default function ReviewsSection({
 
   const handleAddReview = async (newRevData: Omit<ReviewItem, "id">) => {
     try {
-      // 1. Post to dynamic API route (saves to Neon DB + sends Telegram notification)
       const res = await fetch("/api/reviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -172,7 +175,6 @@ export default function ReviewsSection({
         localStorage.setItem("pure_honey_client_reviews", JSON.stringify(userReviews.slice(0, 10)))
       } catch (e) {}
     } catch (err) {
-      // Local fallback
       const fallbackReview: ReviewItem = {
         ...newRevData,
         id: `user-${Date.now()}`,
@@ -198,19 +200,90 @@ export default function ReviewsSection({
         ).toFixed(1)
       : "5.0"
 
-  const displayedReviews = filteredReviews.slice(0, visibleCount)
+  // Exactly maximum 5 reviews in 1 row slider
+  const displayedReviews = filteredReviews.slice(0, 5)
+
+  // Scroll to a specific review index
+  const scrollToIndex = (index: number) => {
+    setActiveIndex(index)
+    const container = scrollContainerRef.current
+    const card = cardRefs.current[index]
+    if (container && card) {
+      const cardLeft = card.offsetLeft
+      const cardWidth = card.offsetWidth
+      const containerWidth = container.offsetWidth
+      const target = cardLeft - containerWidth / 2 + cardWidth / 2
+      container.scrollTo({ left: target, behavior: "smooth" })
+    }
+  }
+
+  // Auto slide effect (every 4 seconds, pauses on hover / touch)
+  useEffect(() => {
+    if (isPaused || displayedReviews.length <= 1) return
+
+    const timer = setInterval(() => {
+      setActiveIndex((prev) => {
+        const next = (prev + 1) % displayedReviews.length
+        const container = scrollContainerRef.current
+        const card = cardRefs.current[next]
+        if (container && card) {
+          const cardLeft = card.offsetLeft
+          const cardWidth = card.offsetWidth
+          const containerWidth = container.offsetWidth
+          const target = cardLeft - containerWidth / 2 + cardWidth / 2
+          container.scrollTo({ left: target, behavior: "smooth" })
+        }
+        return next
+      })
+    }, 4000)
+
+    return () => clearInterval(timer)
+  }, [isPaused, displayedReviews.length])
+
+  // Track active slide on manual swipe / scroll
+  const handleScroll = () => {
+    const container = scrollContainerRef.current
+    if (!container) return
+    const containerCenter = container.scrollLeft + container.offsetWidth / 2
+
+    let closestIndex = 0
+    let closestDist = Infinity
+
+    cardRefs.current.forEach((card, idx) => {
+      if (!card) return
+      const cardCenter = card.offsetLeft + card.offsetWidth / 2
+      const dist = Math.abs(containerCenter - cardCenter)
+      if (dist < closestDist) {
+        closestDist = dist
+        closestIndex = idx
+      }
+    })
+
+    if (closestIndex !== activeIndex) {
+      setActiveIndex(closestIndex)
+    }
+  }
+
+  const handleFilterChange = (rating: number | null) => {
+    setFilterRating(rating)
+    setActiveIndex(0)
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({ left: 0, behavior: "smooth" })
+    }
+  }
 
   return (
     <section
       id="reviews-section"
-      className="py-14 sm:py-20 bg-zinc-50 dark:bg-zinc-900/40 border-t border-zinc-200/80 dark:border-zinc-800/80 transition-colors"
+      className="py-12 sm:py-16 bg-zinc-50 dark:bg-zinc-900/40 border-t border-zinc-200/80 dark:border-zinc-800/80 transition-colors"
     >
       <div className="content-container">
         {/* Section Header */}
         <div className="max-w-3xl mx-auto text-center mb-8 sm:mb-10">
+          {/* Badge: "গ্রাহকদের রিভিউ" (Replaced "সন্তুষ্ট গ্রাহকদের রিভিউ") */}
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300 mb-2.5">
             <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-            <span>সন্তুষ্ট গ্রাহকদের রিভিউ</span>
+            <span>গ্রাহকদের রিভিউ</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-extrabold text-zinc-900 dark:text-zinc-50 tracking-tight">
             {title}
@@ -250,7 +323,7 @@ export default function ReviewsSection({
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-98 text-white font-bold text-xs sm:text-sm shadow-sm hover:shadow-amber-500/20 transition-all flex items-center justify-center gap-1.5"
+            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-98 text-white font-bold text-xs sm:text-sm shadow-sm hover:shadow-amber-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>রিভিউ লিখুন</span>
@@ -267,8 +340,8 @@ export default function ReviewsSection({
         >
           <button
             type="button"
-            onClick={() => setFilterRating(null)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+            onClick={() => handleFilterChange(null)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
               filterRating === null
                 ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
                 : "bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200/80 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700"
@@ -278,8 +351,8 @@ export default function ReviewsSection({
           </button>
           <button
             type="button"
-            onClick={() => setFilterRating(5)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+            onClick={() => handleFilterChange(5)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
               filterRating === 5
                 ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
                 : "bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200/80 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700"
@@ -290,8 +363,8 @@ export default function ReviewsSection({
           </button>
           <button
             type="button"
-            onClick={() => setFilterRating(4)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+            onClick={() => handleFilterChange(4)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
               filterRating === 4
                 ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
                 : "bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200/80 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700"
@@ -302,33 +375,63 @@ export default function ReviewsSection({
           </button>
         </div>
 
-        {/* Masonry Columns Layout: Zero Empty White Spaces */}
+        {/* 1 Row Auto-Slide Carousel Layout (Max 5 reviews) */}
         {displayedReviews.length > 0 ? (
-          <div className="columns-1 md:columns-2 lg:columns-3 gap-5 space-y-5">
-            {displayedReviews.map((rev) => (
-              <div key={rev.id} className="break-inside-avoid">
-                <ReviewCard review={rev} />
+          <div className="relative">
+            <div
+              ref={scrollContainerRef}
+              onMouseEnter={() => setIsPaused(true)}
+              onMouseLeave={() => setIsPaused(false)}
+              onTouchStart={() => setIsPaused(true)}
+              onTouchEnd={() => setIsPaused(false)}
+              onScroll={handleScroll}
+              className="flex items-stretch gap-4 sm:gap-5 overflow-x-auto scrollbar-none no-scrollbar snap-x snap-mandatory pb-2 pt-1 -mx-2 px-2 sm:mx-0 sm:px-0 scroll-smooth"
+              style={{
+                scrollbarWidth: "none",
+                msOverflowStyle: "none",
+                WebkitOverflowScrolling: "touch",
+              }}
+            >
+              {displayedReviews.map((rev, idx) => (
+                <div
+                  key={rev.id}
+                  ref={(el) => {
+                    cardRefs.current[idx] = el
+                  }}
+                  className="w-[85vw] sm:w-[calc(50%-10px)] lg:w-[calc(33.333%-14px)] shrink-0 snap-center"
+                >
+                  <ReviewCard review={rev} />
+                </div>
+              ))}
+            </div>
+
+            {/* Bottom Dots Indicator (like Image 2): Clickable auto-slide dots */}
+            {displayedReviews.length > 1 && (
+              <div className="flex items-center justify-center gap-2 mt-5 sm:mt-6">
+                {displayedReviews.map((_, idx) => {
+                  const isActive = activeIndex === idx
+                  return (
+                    <button
+                      key={`review-dot-${idx}`}
+                      type="button"
+                      onClick={() => scrollToIndex(idx)}
+                      aria-label={`Go to review ${idx + 1}`}
+                      className={`h-2 rounded-full transition-all duration-300 cursor-pointer p-0 border-0 focus:outline-hidden ${
+                        isActive
+                          ? "w-6 bg-amber-500 shadow-xs"
+                          : "w-2 bg-stone-300 dark:bg-zinc-700 hover:bg-amber-400/80"
+                      }`}
+                    />
+                  )
+                })}
               </div>
-            ))}
+            )}
           </div>
         ) : (
           <div className="text-center py-12 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800">
             <p className="text-sm text-zinc-500">
               এই রেটিংয়ে এখনো কোনো রিভিউ নেই।
             </p>
-          </div>
-        )}
-
-        {/* Load More Button */}
-        {filteredReviews.length > visibleCount && (
-          <div className="mt-8 text-center">
-            <button
-              type="button"
-              onClick={() => setVisibleCount((prev) => prev + 6)}
-              className="px-6 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 text-xs sm:text-sm font-bold hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
-            >
-              আরও রিভিউ দেখুন
-            </button>
           </div>
         )}
       </div>
