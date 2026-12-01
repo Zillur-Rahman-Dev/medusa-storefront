@@ -63,6 +63,9 @@ export default function DynamicSectionRenderer({
           // Old collection-based combos silenced (Now controlled exclusively via Medusa Admin Promotions)
           case "mix_match_box":
           case "combo_offer":
+          case "custom_combo":
+          case "mix_and_match":
+          case "pick_any":
           case "bxgy":
           case "buy_x_get_y":
           case "bundle_combo":

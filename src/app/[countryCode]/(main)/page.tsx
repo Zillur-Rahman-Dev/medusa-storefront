@@ -1,4 +1,5 @@
 import { Metadata } from "next"
+import React from "react"
 
 import Hero from "@modules/home/components/hero"
 import FeaturedCategories from "@modules/home/components/featured-categories"
@@ -13,12 +14,21 @@ import DynamicSectionRenderer, {
   DynamicCollectionItem,
 } from "@modules/home/components/dynamic-section-renderer"
 import BundleCombo from "@modules/home/components/bundle-combo"
+import CustomCombo from "@modules/home/components/custom-combo"
 
 import { listProducts } from "@lib/data/products"
 import { listCategories } from "@lib/data/categories"
 import { listCollections } from "@lib/data/collections"
 import { listPromotions, StorePromotion } from "@lib/data/promotions"
 import { mapMedusaProductToHoneyItem } from "@lib/util/honey-product"
+import {
+  classifyComboPromotion,
+  ComboKind,
+  extractPromoTargetProductIds,
+  getComboSelectionCount,
+  toBengaliDigits,
+} from "@lib/util/combo-helpers"
+import { HoneyProductItem } from "@modules/products/components/honey-product-card"
 
 export const metadata: Metadata = {
   title: "PURE HONEY • সুন্দরবন ও গ্রামবাংলার খাঁটি প্রাকৃতিক মধুর সমাহার",
@@ -29,50 +39,207 @@ export const metadata: Metadata = {
 // Revalidate Home page every 10 seconds (ISR) for fast updates and maximum CDN performance
 export const revalidate = 10
 
+const CONFIG_COLLECTION_HANDLES = new Set([
+  "home-settings",
+  "home-layout",
+  "site-settings",
+  "site-config",
+])
+
+const DEFAULT_HOME_SECTIONS = [
+  "hero",
+  "categories",
+  "combo_offer",
+  "custom_combo",
+  "campaigns",
+  "top_selling",
+  "trust_badges",
+  "natural_honey",
+  "honey_shelves",
+  "all_products",
+  "testimonials",
+  "faq",
+]
+
+const SECTION_ALIASES: Record<string, string> = {
+  reviews: "testimonials",
+  review: "testimonials",
+  dynamic_campaigns: "campaigns",
+  dynamic_sections: "campaigns",
+  bundle_combo: "combo_offer",
+  combo: "combo_offer",
+  mix_and_match: "custom_combo",
+  pick_any: "custom_combo",
+  all_honey: "all_products",
+  products: "all_products",
+}
+
+function parseHomeSectionsOrder(rawValue?: unknown): string[] {
+  if (!rawValue || typeof rawValue !== "string") return DEFAULT_HOME_SECTIONS
+  const tokens = rawValue
+    .split(/[,\n]+/)
+    .map((s) => s.trim().toLowerCase().replace(/[\s-]+/g, "_"))
+    .filter(Boolean)
+    .map((key) => SECTION_ALIASES[key] || key)
+
+  const unique: string[] = []
+  for (const key of tokens) {
+    if (!unique.includes(key)) unique.push(key)
+  }
+
+  return unique.length > 0 ? unique : DEFAULT_HOME_SECTIONS
+}
+
+type ResolvedComboProps = {
+  id: string
+  products: HoneyProductItem[]
+  title: string
+  subtitle?: string
+  discountBadge?: string
+  comboPrice?: number
+  originalPrice?: number
+  freeGiftNote?: string
+  promoCode?: string
+  isAutomatic: boolean
+  discountType: "percentage" | "fixed"
+  discountValue: number
+  boxSize: number
+  order: number
+}
+
+function resolvePromotionSectionData(
+  promo: StorePromotion,
+  allHoneyItems: HoneyProductItem[],
+  kind: ComboKind
+): ResolvedComboProps {
+  const meta = (promo.metadata || {}) as Record<string, any>
+  const targetIds = extractPromoTargetProductIds(promo)
+  const boxSize = getComboSelectionCount(promo)
+
+  let matchedProducts: HoneyProductItem[] = []
+  if (targetIds.length > 0) {
+    matchedProducts = targetIds
+      .map((id) => allHoneyItems.find((p) => p.id === id))
+      .filter((p): p is HoneyProductItem => Boolean(p))
+  }
+
+  if (kind === "combo_offer") {
+    if (matchedProducts.length < 3 && allHoneyItems.length >= 3) {
+      const remaining = allHoneyItems.filter(
+        (p) => !matchedProducts.some((cp) => cp.id === p.id)
+      )
+      matchedProducts = [...matchedProducts, ...remaining].slice(0, 3)
+    }
+  } else if (matchedProducts.length === 0) {
+    matchedProducts = allHoneyItems
+  }
+
+  const discountType: "percentage" | "fixed" =
+    promo.application_method?.type === "fixed" ? "fixed" : "percentage"
+  const discountValue = Number(promo.application_method?.value || 0)
+
+  const title =
+    (meta.headline && String(meta.headline).trim()) ||
+    (meta.title && String(meta.title).trim()) ||
+    promo.campaign?.name ||
+    (kind === "custom_combo"
+      ? `পছন্দমতো ${toBengaliDigits(boxSize)}টি মধু কম্বো প্যাকেজ`
+      : "ফ্যামিলি মেগা কম্বো প্যাকেজ")
+
+  const explicitSubtitle =
+    (meta.subheadline && String(meta.subheadline).trim()) ||
+    (meta.subtitle && String(meta.subtitle).trim()) ||
+    ""
+
+  const autoSubtitle =
+    kind === "custom_combo" && discountValue > 0
+      ? discountType === "fixed"
+        ? `যেকোনো ${toBengaliDigits(boxSize)}টি মধু বেছে নিলেই ৳${toBengaliDigits(discountValue)} স্পেশাল ছাড়`
+        : `যেকোনো ${toBengaliDigits(boxSize)}টি মধু বেছে নিলেই ${toBengaliDigits(discountValue)}% স্পেশাল ছাড়`
+      : undefined
+
+  const subtitle = explicitSubtitle.length > 0 ? explicitSubtitle : autoSubtitle
+
+  let discountBadge: string | undefined
+  if (meta.discount_badge !== undefined) {
+    discountBadge =
+      meta.discount_badge && String(meta.discount_badge).trim().length > 0
+        ? String(meta.discount_badge).trim()
+        : undefined
+  } else if (discountValue > 0) {
+    discountBadge =
+      discountType === "percentage"
+        ? `🎁 ${toBengaliDigits(discountValue)}% স্পেশাল সাশ্রয়`
+        : `🎁 ৳${toBengaliDigits(discountValue)} স্পেশাল সাশ্রয়`
+  }
+
+  const freeGiftNote =
+    meta.free_gift_note && String(meta.free_gift_note).trim().length > 0
+      ? String(meta.free_gift_note).trim()
+      : undefined
+
+  return {
+    id: promo.id,
+    products: matchedProducts,
+    title,
+    subtitle,
+    discountBadge,
+    comboPrice: meta.combo_price ? Number(meta.combo_price) : undefined,
+    originalPrice: meta.original_price ? Number(meta.original_price) : undefined,
+    freeGiftNote,
+    promoCode: promo.code,
+    isAutomatic: Boolean(promo.is_automatic),
+    discountType,
+    discountValue,
+    boxSize,
+    order: Number(meta.order ?? 99),
+  }
+}
+
 export default async function Home() {
-  // 1. Fetch live products from Medusa backend with categories, collections, and prices
-  let allHoneyItems: any[] = []
-  let featuredProducts: any[] = []
-  let topSellingProducts: any[] = []
+  let allHoneyItems: HoneyProductItem[] = []
+  let featuredProducts: HoneyProductItem[] = []
+  let topSellingProducts: HoneyProductItem[] = []
   let shelves: any[] = []
   let liveCategories: any[] = []
   let liveCollections: any[] = []
   let livePromotions: StorePromotion[] = []
   let dynamicCollections: DynamicCollectionItem[] = []
 
-  let activeComboPromotion: StorePromotion | undefined
-  let comboProducts: any[] = []
-  let comboTitle = "ফ্যামিলি মেগা কম্বো প্যাকেজ"
-  let comboSubtitle: string | undefined = undefined
-  let comboDiscountBadge: string | undefined = undefined
-  let comboFreeGiftNote: string | undefined = undefined
-  let comboPriceOverride: number | undefined
-  let comboOriginalOverride: number | undefined
+  const comboOfferSections: ResolvedComboProps[] = []
+  const customComboSections: ResolvedComboProps[] = []
 
   try {
-    const [productsRes, categoriesRes, collectionsRes, promotionsRes] = await Promise.allSettled([
-      listProducts({
-        countryCode: "bd",
-        queryParams: {
-          limit: 100,
-          fields:
-            "*categories,*collection,*thumbnail,*images,*variants,*variants.calculated_price,+metadata",
-        },
-      }),
-      listCategories(),
-      listCollections({ limit: "50", fields: "*products,+metadata" }),
-      listPromotions(),
-    ])
+    const [productsRes, categoriesRes, collectionsRes, promotionsRes] =
+      await Promise.allSettled([
+        listProducts({
+          countryCode: "bd",
+          queryParams: {
+            limit: 100,
+            fields:
+              "*categories,*collection,*thumbnail,*images,*variants,*variants.calculated_price,+metadata",
+          },
+        }),
+        listCategories(),
+        listCollections({ limit: "50", fields: "*products,+metadata" }),
+        listPromotions(),
+      ])
 
     if (categoriesRes.status === "fulfilled" && categoriesRes.value) {
       liveCategories = categoriesRes.value
     }
 
-    if (collectionsRes.status === "fulfilled" && collectionsRes.value?.collections) {
+    if (
+      collectionsRes.status === "fulfilled" &&
+      collectionsRes.value?.collections
+    ) {
       liveCollections = collectionsRes.value.collections
     }
 
-    if (promotionsRes.status === "fulfilled" && promotionsRes.value?.promotions) {
+    if (
+      promotionsRes.status === "fulfilled" &&
+      promotionsRes.value?.promotions
+    ) {
       livePromotions = promotionsRes.value.promotions
     }
 
@@ -82,9 +249,7 @@ export default async function Home() {
         : []
 
     if (allRawProducts && allRawProducts.length > 0) {
-      allHoneyItems = allRawProducts.map((p) =>
-        mapMedusaProductToHoneyItem(p)
-      )
+      allHoneyItems = allRawProducts.map((p) => mapMedusaProductToHoneyItem(p))
 
       // 1. Featured Collection (Slider: "১০০% খাঁটি ও প্রাকৃতিক মধু" -> collection: featured-honey)
       const featuredRaw = allRawProducts.filter(
@@ -138,7 +303,8 @@ export default async function Home() {
       shelves = [
         {
           title: "সুন্দরবন ও ম্যানগ্রোভের খাঁটি মধু",
-          subtitle: "সুন্দরবনের গভীর ম্যানগ্রোভ ও বুনো মৌচাকের ১০০% খাঁটি কাঁচা মধু",
+          subtitle:
+            "সুন্দরবনের গভীর ম্যানগ্রোভ ও বুনো মৌচাকের ১০০% খাঁটি কাঁচা মধু",
           handle: "sundarban-honey",
           products: sundarbanRaw.map((p) =>
             mapMedusaProductToHoneyItem(p, "সুন্দরবন")
@@ -154,7 +320,8 @@ export default async function Home() {
         },
         {
           title: "পাহাড়ি ও বুনো মৌচাকের মধু",
-          subtitle: "পাহাড়ের মৌচাক, বাবলা-কুল এবং কুসুম ও সূর্যমুখী ফুল",
+          subtitle:
+            "পাহাড়ের মৌচাক, বাবলা-কুল এবং কুসুম ও সূর্যমুখী ফুল",
           handle: "wild-hill-honey",
           products: wildHillRaw.map((p) =>
             mapMedusaProductToHoneyItem(p, "বুনো পাহাড়ি")
@@ -162,128 +329,62 @@ export default async function Home() {
         },
       ].filter((s) => s.products.length > 0)
 
-      // Dynamic Modular Collections (Driven via Medusa Admin Metadata)
+      // Dynamic Modular Collections (Exclude config-only collections like home-settings)
       if (liveCollections && liveCollections.length > 0) {
-        dynamicCollections = liveCollections.map((col) => {
-          const colRaw = allRawProducts.filter(
-            (p) => p.collection?.id === col.id || p.collection?.handle === col.handle
+        dynamicCollections = liveCollections
+          .filter(
+            (col) =>
+              !CONFIG_COLLECTION_HANDLES.has(
+                String(col.handle || "").toLowerCase()
+              )
           )
-          const colProducts = colRaw.map((p) => mapMedusaProductToHoneyItem(p))
-          return {
-            id: col.id,
-            title: col.title,
-            handle: col.handle,
-            metadata: col.metadata,
-            products: colProducts.length > 0 ? colProducts : allHoneyItems.slice(0, 4),
-          }
-        })
-      }
-
-      // Dynamic Promotion Combo Package (Controlled 100% via Medusa Promotions)
-      if (livePromotions && livePromotions.length > 0) {
-        activeComboPromotion = livePromotions.find((promo) => {
-          const meta = promo.metadata || {}
-          const layout = String(meta.layout || "").toLowerCase().trim()
-
-          const isComboLayout =
-            layout === "combo_offer" ||
-            layout === "combo_offter" ||
-            layout === "bundle_combo" ||
-            layout === "combo" ||
-            promo.code === "COMBO15"
-
-          if (!isComboLayout) return false
-
-          // Respect active flag: if active is explicitly false or 'false', hide it!
-          if (meta.active === false || meta.active === "false" || promo.status === "inactive") {
-            return false
-          }
-
-          return true
-        })
-
-        if (activeComboPromotion) {
-          const meta = activeComboPromotion.metadata || {}
-          const targetIds: string[] = []
-
-          // 1. Target rules products
-          activeComboPromotion.application_method?.target_rules?.forEach((rule) => {
-            if (rule.attribute?.includes("product") && Array.isArray(rule.values)) {
-              rule.values.forEach((v: any) => {
-                const pid = typeof v === "string" ? v : v?.value
-                if (pid && !targetIds.includes(pid)) {
-                  targetIds.push(pid)
-                }
-              })
+          .map((col) => {
+            const colRaw = allRawProducts.filter(
+              (p) =>
+                p.collection?.id === col.id ||
+                p.collection?.handle === col.handle
+            )
+            const colProducts = colRaw.map((p) =>
+              mapMedusaProductToHoneyItem(p)
+            )
+            return {
+              id: col.id,
+              title: col.title,
+              handle: col.handle,
+              metadata: col.metadata,
+              products:
+                colProducts.length > 0 ? colProducts : allHoneyItems.slice(0, 4),
             }
           })
+      }
 
-          // 2. Direct product IDs in metadata
-          if (Array.isArray(meta.product_ids)) {
-            meta.product_ids.forEach((pid: string) => {
-              if (!targetIds.includes(pid)) targetIds.push(pid)
-            })
-          }
+      // Dynamic Promotion Combos (Both Fixed 'combo_offer' AND Pick-Any 'custom_combo')
+      if (livePromotions && livePromotions.length > 0) {
+        for (const promo of livePromotions) {
+          const kind = classifyComboPromotion(promo)
+          if (!kind) continue
+          const resolved = resolvePromotionSectionData(
+            promo,
+            allHoneyItems,
+            kind
+          )
+          if (resolved.products.length === 0) continue
 
-          if (targetIds.length > 0) {
-            comboProducts = targetIds
-              .map((id) => allHoneyItems.find((p) => p.id === id))
-              .filter(Boolean)
-          }
-
-          // Fallback to top 3 products if fewer than 3 found from target_rules
-          if (comboProducts.length < 3 && allHoneyItems.length >= 3) {
-            const remaining = allHoneyItems.filter(
-              (p) => !comboProducts.some((cp) => cp.id === p.id)
-            )
-            comboProducts = [...comboProducts, ...remaining].slice(0, 3)
-          }
-
-          comboTitle =
-            (meta.headline && String(meta.headline).trim()) ||
-            (meta.title && String(meta.title).trim()) ||
-            activeComboPromotion.campaign?.name ||
-            "ফ্যামিলি মেগা কম্বো প্যাকেজ"
-
-          comboSubtitle =
-            meta.subheadline && String(meta.subheadline).trim().length > 0
-              ? String(meta.subheadline).trim()
-              : meta.subtitle && String(meta.subtitle).trim().length > 0
-              ? String(meta.subtitle).trim()
-              : undefined
-
-          const discountVal = activeComboPromotion.application_method?.value
-          const isPercent =
-            activeComboPromotion.application_method?.type === "percentage"
-
-          if (meta.discount_badge !== undefined) {
-            comboDiscountBadge =
-              meta.discount_badge && String(meta.discount_badge).trim().length > 0
-                ? String(meta.discount_badge).trim()
-                : undefined
-          } else if (discountVal) {
-            comboDiscountBadge = isPercent
-              ? `🎁 ${discountVal}% স্পেশাল সাশ্রয়`
-              : `🎁 ৳${discountVal} স্পেশাল সাশ্রয়`
+          if (kind === "custom_combo") {
+            customComboSections.push(resolved)
           } else {
-            comboDiscountBadge = undefined
+            comboOfferSections.push(resolved)
           }
-
-          comboFreeGiftNote =
-            meta.free_gift_note && String(meta.free_gift_note).trim().length > 0
-              ? String(meta.free_gift_note).trim()
-              : undefined
-
-          if (meta.combo_price) comboPriceOverride = Number(meta.combo_price)
-          if (meta.original_price) comboOriginalOverride = Number(meta.original_price)
         }
+        comboOfferSections.sort((a, b) => a.order - b.order)
+        customComboSections.sort((a, b) => a.order - b.order)
       }
     }
   } catch (err) {
     console.error("Failed to fetch live home products from Medusa backend:", err)
   }
 
-  // Section Title for Categories (Handled from global/category metadata if provided)
+  // Section Title for Categories (Handled from category metadata if provided)
   let categorySectionTitle = "জনপ্রিয় ক্যাটাগরি"
   const catWithSectionTitle = liveCategories.find(
     (c) =>
@@ -301,58 +402,126 @@ export default async function Home() {
     }
   }
 
-  return (
-    <>
-      {/* 1. Dual-Banner Hero Section */}
-      <Hero />
+  // Resolve dynamic Homepage Section Order from Medusa Metadata (`Key: home_sections`)
+  const configCollection =
+    liveCollections.find((col) =>
+      CONFIG_COLLECTION_HANDLES.has(String(col.handle || "").toLowerCase())
+    ) ||
+    liveCollections.find(
+      (col) =>
+        col.metadata?.home_sections ||
+        col.metadata?.homepage_order ||
+        col.metadata?.section_layout
+    )
+  const configCategory = liveCategories.find(
+    (c) =>
+      c.metadata?.home_sections ||
+      c.metadata?.homepage_order ||
+      c.metadata?.section_layout
+  )
+  const rawHomeSections =
+    configCollection?.metadata?.home_sections ??
+    configCollection?.metadata?.homepage_order ??
+    configCollection?.metadata?.section_layout ??
+    configCategory?.metadata?.home_sections ??
+    configCategory?.metadata?.homepage_order ??
+    configCategory?.metadata?.section_layout
 
-      {/* 2. Featured Categories (Live from Medusa Dashboard) */}
-      <FeaturedCategories categories={liveCategories} title={categorySectionTitle} />
+  const orderedSections = parseHomeSectionsOrder(rawHomeSections)
 
-      {/* 2.1 Dynamic Promotion Combo Package (Controlled 100% via Medusa Admin Promotions) */}
-      {activeComboPromotion && comboProducts.length > 0 && (
-        <BundleCombo
-          products={comboProducts}
-          title={comboTitle}
-          subtitle={comboSubtitle}
-          discountBadge={comboDiscountBadge}
-          comboPrice={comboPriceOverride}
-          originalPrice={comboOriginalOverride}
-          freeGiftNote={comboFreeGiftNote}
-        />
-      )}
-
-      {/* 2.2 Dynamic Campaign Sections (Controlled via Medusa Collections Metadata) */}
-      <DynamicSectionRenderer collections={dynamicCollections} />
-
-      {/* 3. Top Selling Products (Live from 'top-selling' collection in Dashboard) */}
+  const sectionRenderers: Record<string, () => React.ReactNode> = {
+    hero: () => <Hero key="section-hero" />,
+    categories: () => (
+      <FeaturedCategories
+        key="section-categories"
+        categories={liveCategories}
+        title={categorySectionTitle}
+      />
+    ),
+    combo_offer: () =>
+      comboOfferSections.length > 0 ? (
+        <React.Fragment key="section-combo-offer">
+          {comboOfferSections.map((bundle) => (
+            <BundleCombo
+              key={bundle.id}
+              products={bundle.products}
+              title={bundle.title}
+              subtitle={bundle.subtitle}
+              discountBadge={bundle.discountBadge}
+              comboPrice={bundle.comboPrice}
+              originalPrice={bundle.originalPrice}
+              freeGiftNote={bundle.freeGiftNote}
+              promoCode={bundle.promoCode}
+              isAutomatic={bundle.isAutomatic}
+              discountType={bundle.discountType}
+              discountValue={bundle.discountValue}
+            />
+          ))}
+        </React.Fragment>
+      ) : null,
+    custom_combo: () =>
+      customComboSections.length > 0 ? (
+        <React.Fragment key="section-custom-combo">
+          {customComboSections.map((custom) => (
+            <CustomCombo
+              key={custom.id}
+              products={custom.products}
+              title={custom.title}
+              subtitle={custom.subtitle}
+              discountBadge={custom.discountBadge}
+              freeGiftNote={custom.freeGiftNote}
+              boxSize={custom.boxSize}
+              discountType={custom.discountType}
+              discountValue={custom.discountValue}
+              promoCode={custom.promoCode}
+              isAutomatic={custom.isAutomatic}
+            />
+          ))}
+        </React.Fragment>
+      ) : null,
+    campaigns: () => (
+      <DynamicSectionRenderer
+        key="section-campaigns"
+        collections={dynamicCollections}
+      />
+    ),
+    top_selling: () => (
       <TopSelling
+        key="section-top-selling"
         products={topSellingProducts.length > 0 ? topSellingProducts : undefined}
         viewAllHref="/collections/top-selling"
       />
-
-      {/* 4. Quality Trust & Certification Bar */}
-      <TrustBadges />
-
-      {/* 5. "১০০% খাঁটি ও প্রাকৃতিক মধু" (Live from 'featured-honey' collection in Dashboard) */}
+    ),
+    trust_badges: () => <TrustBadges key="section-trust-badges" />,
+    natural_honey: () => (
       <NaturalHoneySlider
+        key="section-natural-honey"
         products={featuredProducts.length > 0 ? featuredProducts : undefined}
         viewAllHref="/collections/featured-honey"
       />
-
-      {/* 6. Categorized Product Shelves (Live from sundarban-honey, flower-honey, wild-hill-honey in Dashboard) */}
-      <HoneyShelves shelves={shelves.length > 0 ? shelves : undefined} />
-
-      {/* 7. "আপনার জন্য বিশেষ বাছাই" All Products Grid (Live from Medusa Backend) */}
+    ),
+    honey_shelves: () => (
+      <HoneyShelves
+        key="section-honey-shelves"
+        shelves={shelves.length > 0 ? shelves : undefined}
+      />
+    ),
+    all_products: () => (
       <AllHoneyGrid
+        key="section-all-products"
         products={allHoneyItems.length > 0 ? allHoneyItems : undefined}
       />
+    ),
+    testimonials: () => <Testimonials key="section-testimonials" />,
+    faq: () => <FAQ key="section-faq" />,
+  }
 
-      {/* 9. Verified Customer Reviews & Testimonials */}
-      <Testimonials />
-
-      {/* 10. Frequently Asked Questions */}
-      <FAQ />
+  return (
+    <>
+      {orderedSections.map((sectionKey) => {
+        const render = sectionRenderers[sectionKey]
+        return render ? render() : null
+      })}
     </>
   )
 }

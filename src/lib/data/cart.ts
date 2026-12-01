@@ -17,6 +17,12 @@ import { getRegion } from "./regions"
 import { BANGLADESH_REGION_ID } from "../constants"
 import { getLocale } from "@lib/data/locale-actions"
 import { listCartShippingMethods } from "./fulfillment"
+import { listPromotions } from "./promotions"
+import {
+  countMatchingPromoCartQuantity,
+  getRequiredComboMinQuantity,
+  toBengaliDigits,
+} from "@lib/util/combo-helpers"
 
 const safeRevalidateTag = (tag?: string) => {
   if (tag && typeof tag === "string" && tag.trim().length > 0) {
@@ -248,6 +254,67 @@ export async function addToCart({
   }
 }
 
+const BATCH_CART_FIELDS =
+  "*items,*items.adjustments,id,+discount_total,*promotions,+promotions.*,*promotions.application_method"
+
+/** Validates cart promotions against combo min-quantity rules and strips invalid manual combo codes. */
+async function enforceComboPromoGuard(
+  cartId: string,
+  headers: Record<string, string>,
+  existingCart?: any
+) {
+  try {
+    const cart =
+      existingCart || (await retrieveCart(cartId, BATCH_CART_FIELDS))
+    const cartPromotions = cart?.promotions || []
+    if (!cart || cartPromotions.length === 0) return cart
+
+    const { promotions: livePromos } = await listPromotions()
+    if (!livePromos || livePromos.length === 0) return cart
+
+    const invalidCodes = new Set<string>()
+    for (const applied of cartPromotions) {
+      if (applied?.is_automatic || !applied?.code) continue
+      const rulePromo = livePromos.find(
+        (lp) => lp.code?.toLowerCase() === applied.code!.toLowerCase()
+      )
+      if (!rulePromo) continue
+      const minQty = getRequiredComboMinQuantity(rulePromo)
+      if (minQty > 0) {
+        const matchingQty = countMatchingPromoCartQuantity(
+          cart.items || [],
+          rulePromo
+        )
+        if (matchingQty < minQty) {
+          invalidCodes.add(applied.code.toLowerCase())
+        }
+      }
+    }
+
+    if (invalidCodes.size === 0) return cart
+
+    const remainingCodes = cartPromotions
+      .filter(
+        (ap: any) =>
+          !ap?.is_automatic &&
+          ap?.code &&
+          !invalidCodes.has(ap.code.toLowerCase())
+      )
+      .map((ap: any) => ap.code as string)
+
+    await sdk.store.cart.update(
+      cartId,
+      { promo_codes: remainingCodes },
+      {},
+      headers
+    )
+    return await retrieveCart(cartId, BATCH_CART_FIELDS)
+  } catch (err) {
+    console.warn("[enforceComboPromoGuard] check skipped:", err)
+    return existingCart || null
+  }
+}
+
 export async function updateLineItem({
   lineId,
   quantity,
@@ -272,6 +339,7 @@ export async function updateLineItem({
   await sdk.store.cart
     .updateLineItem(cartId, lineId, { quantity }, {}, headers)
     .then(async () => {
+      await enforceComboPromoGuard(cartId, headers)
       try {
         revalidateTag("carts")
         revalidateTag("cart")
@@ -331,6 +399,8 @@ export async function deleteLineItem(lineId: string, variantId?: string) {
         console.warn(`[deleteLineItem] Could not delete line item ${tid}:`, err?.message)
       }
     }
+
+    await enforceComboPromoGuard(cartId, headers)
 
     // 4. Force revalidate cache tags so Next.js never serves stale cart
     try {
@@ -565,12 +635,12 @@ export async function batchSyncCart(payload: BatchSyncPayload) {
       }
     }
 
-    // 4. Check if cart is now empty and return full live metadata
+    // 4. Enforce combo minimum quantity rules, check empty cart, and return full live metadata
     let isCartEmpty = false
-    const finalCart = await retrieveCart(
-      cart.id,
-      "*items,id,+discount_total,*promotions,+promotions.*,*promotions.application_method"
-    )
+    let finalCart = await retrieveCart(cart.id, BATCH_CART_FIELDS)
+    if (finalCart && Array.isArray(finalCart.promotions) && finalCart.promotions.length > 0) {
+      finalCart = (await enforceComboPromoGuard(cart.id, headers, finalCart)) || finalCart
+    }
     if (
       finalCart &&
       Array.isArray(finalCart.items) &&
@@ -657,6 +727,35 @@ export async function applyPromotions(codes: string[]) {
   }
 
   const cleanCodes = codes.map((c) => c.trim()).filter(Boolean)
+
+  // Validate combo promotion codes against cart item quantity rules before applying
+  if (cleanCodes.length > 0) {
+    try {
+      const [currentCart, promoRes] = await Promise.all([
+        retrieveCart(cartId, "*items,*items.variant,*items.product"),
+        listPromotions(),
+      ])
+      const livePromos = promoRes?.promotions || []
+      const cartItems = currentCart?.items || []
+      for (const code of cleanCodes) {
+        const matched = livePromos.find(
+          (lp) => lp.code?.toLowerCase() === code.toLowerCase()
+        )
+        const minQty = getRequiredComboMinQuantity(matched)
+        if (minQty > 0) {
+          const qty = countMatchingPromoCartQuantity(cartItems, matched)
+          if (qty < minQty) {
+            return {
+              success: false,
+              error: `এই কম্বো কোডটি (${matched?.code || code}) ব্যবহার করতে কার্টে কমপক্ষে ${toBengaliDigits(minQty)}টি নির্ধারিত পণ্য থাকতে হবে।`,
+            }
+          }
+        }
+      }
+    } catch (guardErr) {
+      console.warn("[applyPromotions] combo validation warning:", guardErr)
+    }
+  }
 
   const tryUpdate = async (testCodes: string[]) => {
     return sdk.store.cart.update(
@@ -747,6 +846,30 @@ export async function applyPromotions(codes: string[]) {
   }
 
   return { success: false, error: banglaMessage }
+}
+
+/** Ensures a combo promotion code is appended to the current cart's manual promo codes. */
+export async function applyComboPromotionCode(promoCode: string) {
+  const clean = promoCode?.trim()
+  if (!clean) return { success: false }
+
+  const cartId = await getCartId()
+  if (!cartId) return { success: false }
+
+  const currentCart = await retrieveCart(cartId, "*promotions")
+  const existingManualCodes = (currentCart?.promotions || [])
+    .filter((p: any) => !p?.is_automatic && p?.code)
+    .map((p: any) => String(p.code).trim())
+    .filter(Boolean)
+
+  const alreadyApplied = existingManualCodes.some(
+    (c) => c.toLowerCase() === clean.toLowerCase()
+  )
+  const nextCodes = alreadyApplied
+    ? existingManualCodes
+    : [...existingManualCodes, clean]
+
+  return applyPromotions(nextCodes)
 }
 
 export async function applyGiftCard(code: string) {

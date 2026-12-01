@@ -3,7 +3,7 @@
 import React, { useState } from "react"
 import { Gift, CheckCircle2, ShoppingCart, Loader2, Plus, Sparkles } from "lucide-react"
 import { formatPrice } from "@lib/util/money"
-import { addToCart } from "@lib/data/cart"
+import { addComboItemsToCart } from "@lib/util/add-combo-to-cart"
 import { HoneyProductItem } from "@modules/products/components/honey-product-card"
 
 type BundleComboProps = {
@@ -14,6 +14,10 @@ type BundleComboProps = {
   comboPrice?: number
   originalPrice?: number
   freeGiftNote?: string
+  promoCode?: string
+  isAutomatic?: boolean
+  discountType?: "percentage" | "fixed"
+  discountValue?: number
 }
 
 const FALLBACK_HONEY_IMAGES = [
@@ -30,6 +34,10 @@ export default function BundleCombo({
   comboPrice,
   originalPrice,
   freeGiftNote,
+  promoCode,
+  isAutomatic = true,
+  discountType = "percentage",
+  discountValue = 15,
 }: BundleComboProps) {
   const [isAdding, setIsAdding] = useState(false)
   const [isAdded, setIsAdded] = useState(false)
@@ -43,37 +51,24 @@ export default function BundleCombo({
   const calcOriginal =
     originalPrice ||
     items.reduce((acc, it) => acc + (it.regularPrice || it.price || 1000), 0)
-  const calcCombo = comboPrice || Math.round(calcOriginal * 0.85)
+  const calcCombo =
+    comboPrice ||
+    (discountType === "fixed"
+      ? Math.max(0, calcOriginal - discountValue)
+      : Math.round(calcOriginal * (1 - discountValue / 100)))
   const savings = Math.max(0, calcOriginal - calcCombo)
 
   const handleAddBundle = async () => {
     try {
       setIsAdding(true)
 
-      // Add each item in the bundle to the cart
-      for (const item of items) {
-        if (item.variantId) {
-          await addToCart({
-            variantId: item.variantId,
-            quantity: 1,
-            countryCode: "bd",
-          })
-        }
-      }
+      await addComboItemsToCart({
+        items,
+        promoCode,
+        isAutomatic,
+      })
 
       setIsAdded(true)
-
-      // Broadcast cart event to open cart drawer smoothly
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("cart:item-added", {
-            detail: {
-              openDrawer: true,
-            },
-          })
-        )
-      }
-
       setTimeout(() => setIsAdded(false), 3000)
     } catch (err) {
       console.error("Bundle add error:", err)

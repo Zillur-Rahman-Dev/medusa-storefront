@@ -21,7 +21,10 @@ export type StorePromotion = {
     id: string
     type: "percentage" | "fixed"
     value: number
-    currency_code?: string
+    currency_code?: string | null
+    max_quantity?: number | null
+    apply_to_quantity?: number | null
+    buy_rules_min_quantity?: number | null
     target_type?: string
     allocation?: string
     target_rules?: Array<{
