@@ -6,7 +6,6 @@ import TopSelling from "@modules/home/components/top-selling"
 import TrustBadges from "@modules/home/components/trust-badges"
 import NaturalHoneySlider from "@modules/home/components/natural-honey-slider"
 import HoneyShelves from "@modules/home/components/honey-shelves"
-import PanoramaBanner from "@modules/home/components/panorama-banner"
 import AllHoneyGrid from "@modules/home/components/all-honey-grid"
 import Testimonials from "@modules/home/components/testimonials"
 import FAQ from "@modules/home/components/faq"
@@ -343,9 +342,6 @@ export default async function Home() {
 
       {/* 6. Categorized Product Shelves (Live from sundarban-honey, flower-honey, wild-hill-honey in Dashboard) */}
       <HoneyShelves shelves={shelves.length > 0 ? shelves : undefined} />
-
-      {/* 6. Mid-Page Panorama Visual Banner */}
-      <PanoramaBanner />
 
       {/* 7. "আপনার জন্য বিশেষ বাছাই" All Products Grid (Live from Medusa Backend) */}
       <AllHoneyGrid
