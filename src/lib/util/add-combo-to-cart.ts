@@ -11,7 +11,7 @@ type AddComboToCartParams = {
 
 /**
  * Adds a bundle of products to the cart atomically, syncs with Medusa,
- * and dynamically applies a non-automatic combo promotion code when present.
+ * dynamically applies a non-automatic combo promotion code, and then opens the drawer.
  */
 export async function addComboItemsToCart({
   items,
@@ -52,7 +52,7 @@ export async function addComboItemsToCart({
             handle: item.handle,
             variantId: item.variantId,
             quantity,
-            openDrawer: idx === grouped.length - 1,
+            openDrawer: false,
           },
         })
       )
@@ -71,18 +71,11 @@ export async function addComboItemsToCart({
         })
       }
     }
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("cart:item-added", {
-          detail: { openDrawer: true },
-        })
-      )
-    }
   }
 
-  // Dynamically apply non-automatic promotion code onto the synced server cart
+  // Dynamically apply non-automatic promotion code onto the synced server cart (preserving exact DB code)
   if (!isAutomatic && promoCode && promoCode.trim().length > 0) {
-    const promoRes = (await applyComboPromotionCode(promoCode.trim())) as any
+    const promoRes = (await applyComboPromotionCode(promoCode)) as any
     if (promoRes?.success && promoRes?.cart && typeof window !== "undefined") {
       window.dispatchEvent(
         new CustomEvent("cart:promo-updated", {
@@ -95,6 +88,10 @@ export async function addComboItemsToCart({
         })
       )
     }
+  }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("cart:open-drawer"))
   }
 
   return true

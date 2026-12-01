@@ -371,7 +371,10 @@ export default function CartDropdown({
       const liveHandle =
         (item as any).variant?.product?.handle || item.product_handle
       const liveThumbnail =
-        item.thumbnail || (item as any).variant?.product?.thumbnail
+        item.thumbnail ||
+        (item as any).variant?.product?.thumbnail ||
+        (item as any).variant?.product?.images?.[0]?.url ||
+        (item as any).product?.images?.[0]?.url
 
       if (map.has(key)) {
         const existing = map.get(key)!
@@ -496,7 +499,11 @@ export default function CartDropdown({
                     (srv as any).variant?.product?.title || (srv as any).product_title || srv.title
                   const livePrice = srv.unit_price ?? it.unit_price
                   const liveThumbnail =
-                    srv.thumbnail || (srv as any).variant?.product?.thumbnail || it.thumbnail
+                    srv.thumbnail ||
+                    (srv as any).variant?.product?.thumbnail ||
+                    (srv as any).variant?.product?.images?.[0]?.url ||
+                    (srv as any).product?.images?.[0]?.url ||
+                    it.thumbnail
                   return {
                     ...it,
                     lineId: srv.id,

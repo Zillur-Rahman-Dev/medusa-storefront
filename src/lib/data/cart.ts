@@ -41,7 +41,7 @@ export async function retrieveCart(cartId?: string, fields?: string) {
   const id = cartId || (await getCartId())
   fields =
     fields ||
-    "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, +items.original_total, +discount_total, *promotions, +promotions.*, *promotions.application_method, +shipping_methods.name, *items.variant.product.title, *items.variant.product.handle, *items.variant.product.thumbnail, *items.adjustments, *payment_collection, *payment_collection.payment_sessions, *shipping_methods"
+    "*items, *region, *items.product, *items.product.images, *items.variant, *items.thumbnail, *items.metadata, +items.total, +items.original_total, +discount_total, *promotions, +promotions.*, *promotions.application_method, +shipping_methods.name, *items.variant.product.title, *items.variant.product.handle, *items.variant.product.thumbnail, *items.variant.product.images, *items.adjustments, *payment_collection, *payment_collection.payment_sessions, *shipping_methods"
 
   if (!id) {
     return null
@@ -255,7 +255,7 @@ export async function addToCart({
 }
 
 const BATCH_CART_FIELDS =
-  "*items,*items.adjustments,id,+discount_total,*promotions,+promotions.*,*promotions.application_method"
+  "*items,*items.adjustments,*items.variant.product.images,*items.product.images,id,+discount_total,*promotions,+promotions.*,*promotions.application_method"
 
 /** Validates cart promotions against combo min-quantity rules and strips invalid manual combo codes. */
 async function enforceComboPromoGuard(
@@ -275,8 +275,9 @@ async function enforceComboPromoGuard(
     const invalidCodes = new Set<string>()
     for (const applied of cartPromotions) {
       if (applied?.is_automatic || !applied?.code) continue
+      const normalizedApplied = applied.code.trim().toLowerCase()
       const rulePromo = livePromos.find(
-        (lp) => lp.code?.toLowerCase() === applied.code!.toLowerCase()
+        (lp) => lp.code?.trim().toLowerCase() === normalizedApplied
       )
       if (!rulePromo) continue
       const minQty = getRequiredComboMinQuantity(rulePromo)
@@ -286,7 +287,7 @@ async function enforceComboPromoGuard(
           rulePromo
         )
         if (matchingQty < minQty) {
-          invalidCodes.add(applied.code.toLowerCase())
+          invalidCodes.add(normalizedApplied)
         }
       }
     }
@@ -298,7 +299,7 @@ async function enforceComboPromoGuard(
         (ap: any) =>
           !ap?.is_automatic &&
           ap?.code &&
-          !invalidCodes.has(ap.code.toLowerCase())
+          !invalidCodes.has(ap.code.trim().toLowerCase())
       )
       .map((ap: any) => ap.code as string)
 
@@ -727,8 +728,9 @@ export async function applyPromotions(codes: string[]) {
   }
 
   const cleanCodes = codes.map((c) => c.trim()).filter(Boolean)
+  let resolvedCodes = cleanCodes
 
-  // Validate combo promotion codes against cart item quantity rules before applying
+  // Resolve exact DB promotion codes (handling trailing whitespace in admin) and validate combo rules
   if (cleanCodes.length > 0) {
     try {
       const [currentCart, promoRes] = await Promise.all([
@@ -737,9 +739,16 @@ export async function applyPromotions(codes: string[]) {
       ])
       const livePromos = promoRes?.promotions || []
       const cartItems = currentCart?.items || []
+      resolvedCodes = cleanCodes.map((code) => {
+        const matched = livePromos.find(
+          (lp) => lp.code?.trim().toLowerCase() === code.toLowerCase()
+        )
+        return matched?.code ?? code
+      })
+
       for (const code of cleanCodes) {
         const matched = livePromos.find(
-          (lp) => lp.code?.toLowerCase() === code.toLowerCase()
+          (lp) => lp.code?.trim().toLowerCase() === code.toLowerCase()
         )
         const minQty = getRequiredComboMinQuantity(matched)
         if (minQty > 0) {
@@ -747,7 +756,7 @@ export async function applyPromotions(codes: string[]) {
           if (qty < minQty) {
             return {
               success: false,
-              error: `এই কম্বো কোডটি (${matched?.code || code}) ব্যবহার করতে কার্টে কমপক্ষে ${toBengaliDigits(minQty)}টি নির্ধারিত পণ্য থাকতে হবে।`,
+              error: `এই কম্বো কোডটি (${matched?.code?.trim() || code}) ব্যবহার করতে কার্টে কমপক্ষে ${toBengaliDigits(minQty)}টি নির্ধারিত পণ্য থাকতে হবে।`,
             }
           }
         }
@@ -769,14 +778,14 @@ export async function applyPromotions(codes: string[]) {
   let updated: any = null
   let lastError: any = null
 
-  // 1. Try with provided codes
+  // 1. Try with exact resolved codes (preserving any admin DB whitespace like "MIX15 ")
   try {
-    updated = await tryUpdate(cleanCodes)
+    updated = await tryUpdate(resolvedCodes)
   } catch (err: any) {
     lastError = err
     // 2. If invalid code error, try lowercase normalization (fixing mobile keyboard auto-capitalization like Sale10 -> sale10)
     const lowerCodes = cleanCodes.map((c) => c.toLowerCase())
-    const isDifferent = lowerCodes.some((c, i) => c !== cleanCodes[i])
+    const isDifferent = lowerCodes.some((c, i) => c !== resolvedCodes[i])
     if (isDifferent) {
       try {
         updated = await tryUpdate(lowerCodes)
@@ -798,7 +807,7 @@ export async function applyPromotions(codes: string[]) {
     if (isNetworkErr) {
       await new Promise((resolve) => setTimeout(resolve, 400))
       try {
-        updated = await tryUpdate(cleanCodes)
+        updated = await tryUpdate(resolvedCodes)
         lastError = null
       } catch (retryErr: any) {
         lastError = retryErr
@@ -850,8 +859,7 @@ export async function applyPromotions(codes: string[]) {
 
 /** Ensures a combo promotion code is appended to the current cart's manual promo codes. */
 export async function applyComboPromotionCode(promoCode: string) {
-  const clean = promoCode?.trim()
-  if (!clean) return { success: false }
+  if (!promoCode || promoCode.trim().length === 0) return { success: false }
 
   const cartId = await getCartId()
   if (!cartId) return { success: false }
@@ -859,15 +867,16 @@ export async function applyComboPromotionCode(promoCode: string) {
   const currentCart = await retrieveCart(cartId, "*promotions")
   const existingManualCodes = (currentCart?.promotions || [])
     .filter((p: any) => !p?.is_automatic && p?.code)
-    .map((p: any) => String(p.code).trim())
-    .filter(Boolean)
+    .map((p: any) => String(p.code))
+    .filter((c) => c.trim().length > 0)
 
+  const targetNormalized = promoCode.trim().toLowerCase()
   const alreadyApplied = existingManualCodes.some(
-    (c) => c.toLowerCase() === clean.toLowerCase()
+    (c) => c.trim().toLowerCase() === targetNormalized
   )
   const nextCodes = alreadyApplied
     ? existingManualCodes
-    : [...existingManualCodes, clean]
+    : [...existingManualCodes, promoCode]
 
   return applyPromotions(nextCodes)
 }

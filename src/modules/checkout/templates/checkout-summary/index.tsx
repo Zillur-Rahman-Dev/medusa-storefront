@@ -10,18 +10,33 @@ import Thumbnail from "@modules/products/components/thumbnail"
 import { formatPrice, formatSize } from "@lib/util/money"
 import { Tag } from "lucide-react"
 
-// Cloudinary images for known products (in case database thumbnail field is null or unoptimized)
+// Cloudinary images for known products (ultimate fallback when DB thumbnail & images are absent)
 const KNOWN_HONEY_IMAGES: Record<string, string> = {
-  "sundarban-kholisha-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167286/c5582ba6-d0c3-43b3-afbf-57ead15f9b54_imgi_138_c9eefb3810ff098b0fc9651e2e21f012.jpg.jpg",
   "mustard-flower-honey":
-    "/images/hero/slider-mustard.jpg",
+    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795879514/5f261e6a-31ad-4ff4-a343-8a2eb2db1cf7_imgi_197_mustard_flower_honey_500gm_with_bowl_cd40e613-2dfd-486c-be53-a351131d0d0e.webp.webp",
+  "sundarban-kholisha-honey":
+    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795881532/873ab9f0-00b1-4ed3-ae37-38574e22f6fc_imgi_25_3e07f559-54e0-48fc-853c-c0cb6a5a87f1.webp.webp",
+  "sundarban-wild-forest-honey":
+    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795881783/6fe9e769-8e42-4dd7-9458-8cb3143ef424_imgi_30_b6e44c1f-58e4-42b9-aae6-b7b0db02efdc.webp.webp",
   "black-seed-flower-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167194/2f318c58-a2a2-48bc-80e6-56ccd4b5a553_imgi_176_1751782381-whatsapp-image-2025-07-05-at-9.47.28-pm.jpg.jpg",
+    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795879779/2bc05d3b-06b5-44f7-bcf3-cefbf3b0493d_imgi_186_4452-acure-blackseed-honey-500-gram.webp.webp",
+  "lychee-flower-honey":
+    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795880029/e30e418d-54d3-483d-9213-88c3354896d2_imgi_149_golden-honey-glows-inside-decorative-glass-jar-shaped-like-beehive-with-shiny-gold-lid-isolated-black-backgr.jpg.jpg",
+  "coriander-flower-honey":
+    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795880171/98e628c3-23f7-4058-96ff-e33d4ae170c6_imgi_130_61yxsdxcfil.jpg.jpg",
+  "wild-hill-honey":
+    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795880439/be0216e4-b227-4f0f-a8ec-959582399c3e_imgi_166_minimal-honey-jar-isolated-white-background-simple-glass-jar-filled-honey-isolated-white-clean-food-c.jpg.jpg",
+  "plum-babool-honey":
+    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795881978/6948544d-237e-4c91-85ba-7f1961b9e03e_imgi_35_ece6a497-831b-42d6-b8d2-788752aeb4a4.webp.webp",
+  "sunflower-flaxseed-honey":
+    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795880963/91f33563-9a9d-4c95-8fe4-fbb54e8cbd78_imgi_142_glass-jar-filled-with-go.jpg.jpg",
+  "multi-flower-wild-honey":
+    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795881325/eca145bb-e6a2-4feb-93d0-86c78f63ec5d_imgi_24_3c643e7e-85fa-4ebf-9a69-91a28f3496f0.webp.webp",
 }
 
 function resolveProductImage(opts: {
   thumbnail?: string | null
+  images?: any[] | null
   metadata?: any
   handle?: string | null
   title?: string | null
@@ -34,38 +49,28 @@ function resolveProductImage(opts: {
     return opts.thumbnail
   }
 
+  if (opts.images && opts.images.length > 0 && opts.images[0]?.url) {
+    return opts.images[0].url
+  }
+
   if (opts.metadata?.thumbnail && typeof opts.metadata.thumbnail === "string") {
     return opts.metadata.thumbnail
   }
 
   const handle = opts.handle || ""
-  const title = opts.title || ""
-
   if (KNOWN_HONEY_IMAGES[handle]) {
     return KNOWN_HONEY_IMAGES[handle]
   }
 
-  if (
-    handle.includes("sundarban") ||
-    handle.includes("kholisha") ||
-    title.includes("খলিশা")
-  ) {
-    return KNOWN_HONEY_IMAGES["sundarban-kholisha-honey"]
-  }
-  if (
-    handle.includes("mustard") ||
-    handle.includes("sorisha") ||
-    title.includes("সরিষা")
-  ) {
-    return KNOWN_HONEY_IMAGES["mustard-flower-honey"]
-  }
-  if (
-    handle.includes("black-seed") ||
-    handle.includes("kalijira") ||
-    title.includes("কালোজিরা")
-  ) {
-    return KNOWN_HONEY_IMAGES["black-seed-flower-honey"]
-  }
+  const title = opts.title || ""
+  if (title.includes("খলিশা")) return KNOWN_HONEY_IMAGES["sundarban-kholisha-honey"]
+  if (title.includes("বনমধু")) return KNOWN_HONEY_IMAGES["sundarban-wild-forest-honey"]
+  if (title.includes("সরিষা")) return KNOWN_HONEY_IMAGES["mustard-flower-honey"]
+  if (title.includes("কালোজিরা")) return KNOWN_HONEY_IMAGES["black-seed-flower-honey"]
+  if (title.includes("লিচু")) return KNOWN_HONEY_IMAGES["lychee-flower-honey"]
+  if (title.includes("ধনে")) return KNOWN_HONEY_IMAGES["coriander-flower-honey"]
+  if (title.includes("কুল") || title.includes("বাবলা")) return KNOWN_HONEY_IMAGES["plum-babool-honey"]
+  if (title.includes("শতফুল")) return KNOWN_HONEY_IMAGES["multi-flower-wild-honey"]
 
   return opts.thumbnail || null
 }
@@ -97,7 +102,12 @@ const CheckoutSummary = ({ cart }: { cart: any }) => {
       const key = item.variant_id || item.variant?.id || item.id
       const itemTitle = item.variant?.product?.title || item.product_title || item.title || "খাঁটি প্রাকৃতিক মধু"
       const itemHandle = item.variant?.product?.handle || item.product_handle
-      const itemThumb = item.thumbnail || item.variant?.product?.thumbnail
+      const itemImages = item.variant?.product?.images || item.product?.images
+      const itemThumb =
+        item.thumbnail ||
+        item.variant?.product?.thumbnail ||
+        itemImages?.[0]?.url ||
+        null
       const itemVariantTitle = item.variant?.title || item.subtitle || "১ কেজি"
 
       if (map.has(key)) {
@@ -112,7 +122,7 @@ const CheckoutSummary = ({ cart }: { cart: any }) => {
           title: itemTitle,
           product_handle: itemHandle,
           thumbnail: itemThumb,
-          images: item.variant?.product?.images,
+          images: itemImages,
           variantTitle: itemVariantTitle,
           quantity: item.quantity,
           unit_price: item.unit_price,
@@ -361,10 +371,11 @@ const CheckoutSummary = ({ cart }: { cart: any }) => {
 
             const imageUrl = resolveProductImage({
               thumbnail: item.thumbnail,
+              images: item.images,
               metadata: raw.metadata,
               handle: item.product_handle,
               title: item.title,
-            }) || (item.images && item.images.length > 0 ? item.images[0].url : null)
+            })
 
             return (
               <div
