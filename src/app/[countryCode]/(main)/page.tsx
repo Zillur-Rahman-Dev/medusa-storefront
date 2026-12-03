@@ -15,6 +15,7 @@ import DynamicSectionRenderer, {
 } from "@modules/home/components/dynamic-section-renderer"
 import BundleCombo from "@modules/home/components/bundle-combo"
 import CustomCombo from "@modules/home/components/custom-combo"
+import BuyXGetY from "@modules/home/components/buy-x-get-y"
 
 import { listProducts } from "@lib/data/products"
 import { listCategories } from "@lib/data/categories"
@@ -26,6 +27,7 @@ import {
   ComboKind,
   extractPromoTargetProductIds,
   getComboSelectionCount,
+  resolveRuleProducts,
   toBengaliDigits,
 } from "@lib/util/combo-helpers"
 import { HoneyProductItem } from "@modules/products/components/honey-product-card"
@@ -51,6 +53,7 @@ const DEFAULT_HOME_SECTIONS = [
   "categories",
   "combo_offer",
   "custom_combo",
+  "buy_x_get_y",
   "campaigns",
   "top_selling",
   "trust_badges",
@@ -70,6 +73,9 @@ const SECTION_ALIASES: Record<string, string> = {
   combo: "combo_offer",
   mix_and_match: "custom_combo",
   pick_any: "custom_combo",
+  buyx_gety: "buy_x_get_y",
+  bxgy: "buy_x_get_y",
+  buy_get: "buy_x_get_y",
   all_honey: "all_products",
   products: "all_products",
 }
@@ -93,7 +99,11 @@ function parseHomeSectionsOrder(rawValue?: unknown): string[] {
 type ResolvedComboProps = {
   id: string
   products: HoneyProductItem[]
-  title: string
+  buyItems: HoneyProductItem[]
+  rewardItems: HoneyProductItem[]
+  buyQuantity: number
+  getQuantity: number
+  title?: string
   subtitle?: string
   discountBadge?: string
   comboPrice?: number
@@ -110,17 +120,92 @@ type ResolvedComboProps = {
 function resolvePromotionSectionData(
   promo: StorePromotion,
   allHoneyItems: HoneyProductItem[],
+  allRawProducts: Array<any>,
   kind: ComboKind
 ): ResolvedComboProps {
   const meta = (promo.metadata || {}) as Record<string, any>
   const targetIds = extractPromoTargetProductIds(promo)
   const boxSize = getComboSelectionCount(promo)
+  const buyQuantity = Math.max(
+    1,
+    Number(promo.application_method?.buy_rules_min_quantity || 2)
+  )
+  const getQuantity = Math.max(
+    1,
+    Number(promo.application_method?.apply_to_quantity || 1)
+  )
+
+  const discountType: "percentage" | "fixed" =
+    promo.application_method?.type === "fixed" ? "fixed" : "percentage"
+  const discountValue = Number(promo.application_method?.value || 0)
+  const freeGiftNote =
+    meta.free_gift_note && String(meta.free_gift_note).trim().length > 0
+      ? String(meta.free_gift_note).trim()
+      : undefined
+
+  if (kind === "buy_x_get_y") {
+    const resolvedBuy = resolveRuleProducts(
+      promo.application_method?.buy_rules,
+      allRawProducts,
+      allHoneyItems
+    )
+    const resolvedTarget = resolveRuleProducts(
+      promo.application_method?.target_rules,
+      allRawProducts,
+      allHoneyItems,
+      meta.product_ids
+    )
+
+    const buyItems = resolvedBuy.length > 0 ? resolvedBuy : allHoneyItems
+    const rewardItems =
+      resolvedTarget.length > 0
+        ? resolvedTarget
+        : buyItems.length > 0
+        ? [buyItems[buyItems.length - 1]]
+        : []
+
+    return {
+      id: promo.id,
+      products: buyItems,
+      buyItems,
+      rewardItems,
+      buyQuantity,
+      getQuantity,
+      title:
+        (meta.headline && String(meta.headline).trim()) ||
+        (meta.title && String(meta.title).trim()) ||
+        promo.campaign?.name ||
+        undefined,
+      subtitle:
+        (meta.subheadline && String(meta.subheadline).trim()) ||
+        (meta.subtitle && String(meta.subtitle).trim()) ||
+        undefined,
+      discountBadge:
+        meta.discount_badge && String(meta.discount_badge).trim().length > 0
+          ? String(meta.discount_badge).trim()
+          : undefined,
+      freeGiftNote,
+      promoCode: promo.code,
+      isAutomatic: Boolean(promo.is_automatic),
+      discountType,
+      discountValue: promo.application_method?.value ?? 100,
+      boxSize: buyQuantity + getQuantity,
+      order: Number(meta.order ?? 99),
+    }
+  }
 
   let matchedProducts: HoneyProductItem[] = []
   if (targetIds.length > 0) {
     matchedProducts = targetIds
       .map((id) => allHoneyItems.find((p) => p.id === id))
       .filter((p): p is HoneyProductItem => Boolean(p))
+  } else {
+    matchedProducts = resolveRuleProducts(
+      promo.application_method?.target_rules,
+      allRawProducts,
+      allHoneyItems,
+      meta.product_ids
+    )
   }
 
   if (kind === "combo_offer") {
@@ -133,10 +218,6 @@ function resolvePromotionSectionData(
   } else if (matchedProducts.length === 0) {
     matchedProducts = allHoneyItems
   }
-
-  const discountType: "percentage" | "fixed" =
-    promo.application_method?.type === "fixed" ? "fixed" : "percentage"
-  const discountValue = Number(promo.application_method?.value || 0)
 
   const title =
     (meta.headline && String(meta.headline).trim()) ||
@@ -173,14 +254,13 @@ function resolvePromotionSectionData(
         : `🎁 ৳${toBengaliDigits(discountValue)} স্পেশাল সাশ্রয়`
   }
 
-  const freeGiftNote =
-    meta.free_gift_note && String(meta.free_gift_note).trim().length > 0
-      ? String(meta.free_gift_note).trim()
-      : undefined
-
   return {
     id: promo.id,
     products: matchedProducts,
+    buyItems: matchedProducts,
+    rewardItems: [],
+    buyQuantity,
+    getQuantity,
     title,
     subtitle,
     discountBadge,
@@ -208,6 +288,7 @@ export default async function Home() {
 
   const comboOfferSections: ResolvedComboProps[] = []
   const customComboSections: ResolvedComboProps[] = []
+  const buyXGetYSections: ResolvedComboProps[] = []
 
   try {
     const [productsRes, categoriesRes, collectionsRes, promotionsRes] =
@@ -358,7 +439,7 @@ export default async function Home() {
           })
       }
 
-      // Dynamic Promotion Combos (Both Fixed 'combo_offer' AND Pick-Any 'custom_combo')
+      // Dynamic Promotion Combos ('combo_offer', 'custom_combo', and 'buy_x_get_y')
       if (livePromotions && livePromotions.length > 0) {
         for (const promo of livePromotions) {
           const kind = classifyComboPromotion(promo)
@@ -366,11 +447,14 @@ export default async function Home() {
           const resolved = resolvePromotionSectionData(
             promo,
             allHoneyItems,
+            allRawProducts,
             kind
           )
           if (resolved.products.length === 0) continue
 
-          if (kind === "custom_combo") {
+          if (kind === "buy_x_get_y") {
+            buyXGetYSections.push(resolved)
+          } else if (kind === "custom_combo") {
             customComboSections.push(resolved)
           } else {
             comboOfferSections.push(resolved)
@@ -378,6 +462,7 @@ export default async function Home() {
         }
         comboOfferSections.sort((a, b) => a.order - b.order)
         customComboSections.sort((a, b) => a.order - b.order)
+        buyXGetYSections.sort((a, b) => a.order - b.order)
       }
     }
   } catch (err) {
@@ -475,6 +560,28 @@ export default async function Home() {
               discountValue={custom.discountValue}
               promoCode={custom.promoCode}
               isAutomatic={custom.isAutomatic}
+            />
+          ))}
+        </React.Fragment>
+      ) : null,
+    buy_x_get_y: () =>
+      buyXGetYSections.length > 0 ? (
+        <React.Fragment key="section-buy-x-get-y">
+          {buyXGetYSections.map((bxgy) => (
+            <BuyXGetY
+              key={bxgy.id}
+              buyItems={bxgy.buyItems}
+              rewardItems={bxgy.rewardItems}
+              buyQuantity={bxgy.buyQuantity}
+              getQuantity={bxgy.getQuantity}
+              discountType={bxgy.discountType}
+              discountValue={bxgy.discountValue}
+              title={bxgy.title}
+              subtitle={bxgy.subtitle}
+              discountBadge={bxgy.discountBadge}
+              freeGiftNote={bxgy.freeGiftNote}
+              promoCode={bxgy.promoCode}
+              isAutomatic={bxgy.isAutomatic}
             />
           ))}
         </React.Fragment>

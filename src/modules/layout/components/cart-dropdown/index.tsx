@@ -863,7 +863,7 @@ export default function CartDropdown({
       syncTimeoutRef.current = null
     }
 
-    // Immediate deletion to server with keepalive to guarantee backend update even if tab is closed
+    // Immediate deletion to server with keepalive and live promo/discount state reconciliation
     fetch("/api/cart/batch", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -875,7 +875,21 @@ export default function CartDropdown({
         clearAll: nextItems.length === 0,
       }),
       keepalive: true,
-    }).catch((e) => console.warn("[cart-dropdown] immediate deletion warning:", e))
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return
+        if (Array.isArray(data.items)) {
+          serverItemsRef.current = data.items
+        }
+        if (Array.isArray(data.promotions)) {
+          setActivePromotions(data.promotions)
+        }
+        if (typeof data.discount_total === "number") {
+          setCartDiscountTotal(data.discount_total)
+        }
+      })
+      .catch((e) => console.warn("[cart-dropdown] immediate deletion warning:", e))
   }
 
   // Navigation handlers (Immediate Flush & Gatekeeper)

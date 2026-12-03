@@ -255,7 +255,7 @@ export async function addToCart({
 }
 
 const BATCH_CART_FIELDS =
-  "*items,*items.adjustments,*items.variant.product.images,*items.product.images,id,+discount_total,*promotions,+promotions.*,*promotions.application_method"
+  "*items,*items.product,*items.product.images,*items.variant,*items.variant.product.title,*items.variant.product.handle,*items.variant.product.thumbnail,*items.variant.product.images,*items.adjustments,id,+discount_total,*promotions,+promotions.*,*promotions.application_method"
 
 /** Validates cart promotions against combo min-quantity rules and strips invalid manual combo codes. */
 async function enforceComboPromoGuard(

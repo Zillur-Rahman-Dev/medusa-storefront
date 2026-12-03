@@ -50,7 +50,7 @@ export const listPromotions = async (
 
   queryParams.fields =
     queryParams.fields ||
-    "*application_method,*application_method.target_rules,*application_method.target_rules.values,*campaign,+metadata"
+    "*application_method,*application_method.target_rules,*application_method.target_rules.values,*application_method.buy_rules,*application_method.buy_rules.values,*campaign,+metadata"
 
   return sdk.client
     .fetch<{ promotions: StorePromotion[] }>("/store/promotions", {
