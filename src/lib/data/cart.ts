@@ -254,9 +254,6 @@ export async function addToCart({
   }
 }
 
-const BATCH_CART_FIELDS =
-  "*items,*items.product,*items.product.images,*items.variant,*items.variant.product.title,*items.variant.product.handle,*items.variant.product.thumbnail,*items.variant.product.images,*items.adjustments,id,+discount_total,*promotions,+promotions.*,*promotions.application_method"
-
 /** Validates cart promotions against combo min-quantity rules and strips invalid manual combo codes. */
 async function enforceComboPromoGuard(
   cartId: string,
@@ -264,8 +261,7 @@ async function enforceComboPromoGuard(
   existingCart?: any
 ) {
   try {
-    const cart =
-      existingCart || (await retrieveCart(cartId, BATCH_CART_FIELDS))
+    const cart = existingCart || (await retrieveCart(cartId))
     const cartPromotions = cart?.promotions || []
     if (!cart || cartPromotions.length === 0) return cart
 
@@ -309,7 +305,7 @@ async function enforceComboPromoGuard(
       {},
       headers
     )
-    return await retrieveCart(cartId, BATCH_CART_FIELDS)
+    return await retrieveCart(cartId)
   } catch (err) {
     console.warn("[enforceComboPromoGuard] check skipped:", err)
     return existingCart || null
@@ -638,7 +634,9 @@ export async function batchSyncCart(payload: BatchSyncPayload) {
 
     // 4. Enforce combo minimum quantity rules, check empty cart, and return full live metadata
     let isCartEmpty = false
-    let finalCart = await retrieveCart(cart.id, BATCH_CART_FIELDS)
+    let finalCart =
+      (await retrieveCart(cart.id)) ||
+      (await retrieveCart(cart.id, "*items,id,+discount_total,*promotions"))
     if (finalCart && Array.isArray(finalCart.promotions) && finalCart.promotions.length > 0) {
       finalCart = (await enforceComboPromoGuard(cart.id, headers, finalCart)) || finalCart
     }
