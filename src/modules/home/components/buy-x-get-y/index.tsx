@@ -296,15 +296,18 @@ export default function BuyXGetY({
                     <h4 className="text-[13px] font-extrabold text-zinc-900 dark:text-zinc-100 line-clamp-2 sm:line-clamp-1 leading-snug">
                       {prod.title}
                     </h4>
-                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    <span className="sm:hidden text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
                       {prod.weight || "১ কেজি"}
                     </span>
                   </div>
 
-                  {/* Price (right-aligned on mobile, bottom-left on desktop) */}
-                  <div className="shrink-0 text-right sm:text-left sm:mt-auto sm:pt-1.5 pl-1 sm:pl-0">
+                  {/* Price (right-aligned on mobile, single row with weight on desktop) */}
+                  <div className="shrink-0 text-right sm:text-left sm:mt-auto sm:pt-1.5 pl-1 sm:pl-0 sm:flex sm:items-center sm:justify-between sm:gap-2">
                     <span className="text-[13px] sm:text-sm font-black text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                       {formatPrice(prod.price)}
+                    </span>
+                    <span className="hidden sm:inline text-[11px] text-zinc-500 dark:text-zinc-400 font-medium whitespace-nowrap">
+                      {prod.weight || "১ কেজি"}
                     </span>
                   </div>
                 </div>
@@ -392,32 +395,37 @@ export default function BuyXGetY({
                       <h4 className="text-[13px] font-extrabold text-zinc-900 dark:text-zinc-100 line-clamp-2 sm:line-clamp-1 leading-snug">
                         {reward.title}
                       </h4>
-                      <span className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      <span className="sm:hidden text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
                         {reward.weight || "১ কেজি"}
                       </span>
                     </div>
 
-                    {/* Price */}
-                    <div className="shrink-0 flex flex-col sm:flex-row items-end sm:items-baseline gap-0.5 sm:gap-1.5 sm:mt-auto sm:pt-1.5 pl-1 sm:pl-0 flex-wrap">
-                      {isFreeReward ? (
-                        <>
-                          <span className="text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                            ফ্রি! (৳০)
-                          </span>
-                          <span className="text-[11px] text-zinc-400 dark:text-zinc-400 line-through font-semibold whitespace-nowrap">
-                            {formatPrice(origPrice)}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="text-[13px] sm:text-sm font-black text-[#D9531E] dark:text-amber-400 whitespace-nowrap">
-                            {formatPrice(discountedPrice)}
-                          </span>
-                          <span className="text-[11px] text-zinc-400 dark:text-zinc-400 line-through font-semibold whitespace-nowrap">
-                            {formatPrice(origPrice)}
-                          </span>
-                        </>
-                      )}
+                    {/* Price (right-aligned on mobile, single row with weight on desktop) */}
+                    <div className="shrink-0 sm:mt-auto sm:pt-1.5 pl-1 sm:pl-0 sm:flex sm:items-center sm:justify-between sm:gap-2">
+                      <div className="flex flex-col sm:flex-row items-end sm:items-baseline gap-0.5 sm:gap-1.5 flex-wrap">
+                        {isFreeReward ? (
+                          <>
+                            <span className="text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                              ফ্রি! (৳০)
+                            </span>
+                            <span className="text-[11px] text-zinc-400 dark:text-zinc-400 line-through font-semibold whitespace-nowrap">
+                              {formatPrice(origPrice)}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-[13px] sm:text-sm font-black text-[#D9531E] dark:text-amber-400 whitespace-nowrap">
+                              {formatPrice(discountedPrice)}
+                            </span>
+                            <span className="text-[11px] text-zinc-400 dark:text-zinc-400 line-through font-semibold whitespace-nowrap">
+                              {formatPrice(origPrice)}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <span className="hidden sm:inline text-[11px] text-zinc-500 dark:text-zinc-400 font-medium whitespace-nowrap">
+                        {reward.weight || "১ কেজি"}
+                      </span>
                     </div>
                   </div>
                 )
