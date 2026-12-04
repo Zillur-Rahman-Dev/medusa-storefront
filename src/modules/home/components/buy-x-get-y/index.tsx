@@ -49,9 +49,9 @@ function padToCount(pool: HoneyProductItem[], targetCount: number): HoneyProduct
 function getGridClassForTotal(totalCards: number): string {
   if (totalCards <= 2) return "grid-cols-1 sm:grid-cols-2 max-w-2xl mx-auto"
   if (totalCards === 3) return "grid-cols-1 sm:grid-cols-3"
-  if (totalCards === 4) return "grid-cols-2 lg:grid-cols-4"
-  if (totalCards === 5) return "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
-  return "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
+  if (totalCards === 4) return "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
+  if (totalCards === 5) return "grid-cols-1 sm:grid-cols-3 lg:grid-cols-5"
+  return "grid-cols-1 sm:grid-cols-3 lg:grid-cols-6"
 }
 
 export default function BuyXGetY({
@@ -255,40 +255,55 @@ export default function BuyXGetY({
 
           {/* MODE A: Fixed All-Selected Showcase (1,2 -> 3rd | 1,2,3 -> 4th | 1,2,3,4 -> 5th) */}
           {!isSelectablePool && (
-            <div className={`grid gap-2.5 sm:gap-3 relative ${getGridClassForTotal(totalCards)}`}>
+            <div className={`grid gap-3.5 sm:gap-3 relative ${getGridClassForTotal(totalCards)}`}>
               {/* Paid Buy Cards */}
               {fixedBuyList.map((prod, idx) => (
                 <div
                   key={`bxgy-buy-${prod.id}-${idx}`}
-                  className="relative flex flex-col p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-[#FBFBFA] dark:bg-zinc-850 border border-zinc-200/90 dark:border-zinc-800 hover:border-amber-400 dark:hover:border-amber-500/50 transition-all"
+                  className="relative flex flex-row sm:flex-col items-center sm:items-stretch gap-3 sm:gap-0 p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-[#FBFBFA] dark:bg-zinc-800/70 border border-zinc-200/90 dark:border-zinc-700/80 hover:border-amber-400 dark:hover:border-amber-500/60 transition-all"
                 >
                   {idx > 0 && (
-                    <div className="hidden lg:flex absolute -left-3.5 top-1/2 -translate-y-1/2 z-10 w-5 h-5 rounded-full bg-amber-500 text-white items-center justify-center shadow-xs border border-white dark:border-zinc-900 pointer-events-none">
-                      <Plus className="w-3 h-3 stroke-[3]" />
-                    </div>
+                    <>
+                      {/* Mobile Connector between Horizontal Rows */}
+                      <div className="flex sm:hidden absolute -top-3 left-1/2 -translate-x-1/2 z-20 w-5 h-5 rounded-full bg-amber-500 text-white items-center justify-center shadow-xs border border-white dark:border-zinc-900 pointer-events-none">
+                        <Plus className="w-3 h-3 stroke-[3]" />
+                      </div>
+                      {/* Desktop Connector between Columns */}
+                      <div className="hidden lg:flex absolute -left-3.5 top-1/2 -translate-y-1/2 z-20 w-5 h-5 rounded-full bg-amber-500 text-white items-center justify-center shadow-xs border border-white dark:border-zinc-900 pointer-events-none">
+                        <Plus className="w-3 h-3 stroke-[3]" />
+                      </div>
+                    </>
                   )}
 
-                  <span className="self-start text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-100/70 dark:bg-amber-950/60 px-2 py-0.5 rounded-md mb-2">
-                    পণ্য #{toBengaliDigits(idx + 1)}
-                  </span>
-
-                  <div className="w-full h-20 sm:h-24 rounded-xl bg-white dark:bg-zinc-800 p-2 flex items-center justify-center border border-zinc-100 dark:border-zinc-700/60 mb-2">
+                  {/* Image Container (starts right under card top padding on tablet/desktop) */}
+                  <div className="relative w-20 h-20 sm:w-full sm:h-32 shrink-0 rounded-xl bg-white dark:bg-[#f4f4f5] p-1.5 sm:pt-7 sm:pb-2.5 sm:px-3 flex items-center justify-center border border-zinc-100 dark:border-zinc-700/50 sm:mb-2.5 overflow-hidden">
+                    <span className="hidden sm:inline-flex items-center absolute top-2 left-2 z-10 text-[10px] font-bold text-amber-900 bg-amber-100/95 border border-amber-200/80 dark:text-amber-300 dark:bg-zinc-900/90 dark:border-amber-500/40 px-2 py-0.5 rounded-md shadow-2xs">
+                      পণ্য #{toBengaliDigits(idx + 1)}
+                    </span>
                     <img
                       src={prod.thumbnail || FALLBACK_IMAGE}
                       alt={prod.title}
                       loading="lazy"
-                      className="w-full h-full object-contain"
+                      className="w-full h-full object-contain mix-blend-multiply"
                     />
                   </div>
 
-                  <h4 className="text-xs sm:text-[13px] font-extrabold text-zinc-900 dark:text-zinc-100 line-clamp-1">
-                    {prod.title}
-                  </h4>
-                  <span className="text-[10px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
-                    {prod.weight || "১ কেজি"}
-                  </span>
-                  <div className="mt-auto pt-1.5">
-                    <span className="text-xs sm:text-sm font-black text-zinc-900 dark:text-zinc-100">
+                  {/* Product Details (middle column on mobile, stacked below image on desktop) */}
+                  <div className="min-w-0 flex-1 flex flex-col justify-center sm:justify-start">
+                    <span className="sm:hidden self-start inline-flex items-center text-[10px] font-bold text-amber-800 bg-amber-100/90 border border-amber-200/70 dark:text-amber-300 dark:bg-amber-500/15 dark:border-amber-500/30 px-2 py-0.5 rounded-md mb-1">
+                      পণ্য #{toBengaliDigits(idx + 1)}
+                    </span>
+                    <h4 className="text-[13px] font-extrabold text-zinc-900 dark:text-zinc-100 line-clamp-2 sm:line-clamp-1 leading-snug">
+                      {prod.title}
+                    </h4>
+                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      {prod.weight || "১ কেজি"}
+                    </span>
+                  </div>
+
+                  {/* Price (right-aligned on mobile, bottom-left on desktop) */}
+                  <div className="shrink-0 text-right sm:text-left sm:mt-auto sm:pt-1.5 pl-1 sm:pl-0">
+                    <span className="text-[13px] sm:text-sm font-black text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                       {formatPrice(prod.price)}
                     </span>
                   </div>
@@ -304,72 +319,101 @@ export default function BuyXGetY({
                 return (
                   <div
                     key={`bxgy-get-${reward.id}-${rIdx}`}
-                    className={`relative flex flex-col p-2.5 sm:p-3 rounded-xl sm:rounded-2xl transition-all shadow-sm ${
+                    className={`relative flex flex-row sm:flex-col items-center sm:items-stretch gap-3 sm:gap-0 p-2.5 sm:p-3 rounded-xl sm:rounded-2xl transition-all shadow-sm ${
                       isFreeReward
-                        ? "bg-gradient-to-b from-emerald-50/90 via-white to-emerald-50/40 dark:from-emerald-950/30 dark:to-zinc-900 border-2 border-emerald-500"
-                        : "bg-gradient-to-b from-amber-50/90 via-white to-amber-50/40 dark:from-amber-950/30 dark:to-zinc-900 border-2 border-amber-500"
+                        ? "bg-gradient-to-b from-emerald-50/90 via-white to-emerald-50/40 dark:from-emerald-950/40 dark:via-zinc-900/95 dark:to-zinc-900 border-2 border-emerald-500 dark:border-emerald-500/90"
+                        : "bg-gradient-to-b from-amber-50/90 via-white to-amber-50/40 dark:from-amber-950/40 dark:via-zinc-900/95 dark:to-zinc-900 border-2 border-amber-500 dark:border-amber-500/90"
                     }`}
                   >
+                    {/* Gift Connector on Mobile */}
+                    <div
+                      className={`flex sm:hidden absolute -top-3 left-1/2 -translate-x-1/2 z-20 w-6 h-6 rounded-full text-white items-center justify-center shadow-sm border-2 border-white dark:border-zinc-900 pointer-events-none ${
+                        isFreeReward ? "bg-emerald-600" : "bg-amber-500"
+                      }`}
+                    >
+                      <Gift className="w-3 h-3" />
+                    </div>
                     {/* Gift Connector on Desktop */}
                     <div
-                      className={`hidden lg:flex absolute -left-3.5 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full text-white items-center justify-center shadow-sm border-2 border-white dark:border-zinc-900 pointer-events-none ${
+                      className={`hidden lg:flex absolute -left-3.5 top-1/2 -translate-y-1/2 z-20 w-6 h-6 rounded-full text-white items-center justify-center shadow-sm border-2 border-white dark:border-zinc-900 pointer-events-none ${
                         isFreeReward ? "bg-emerald-600" : "bg-amber-500"
                       }`}
                     >
                       <Gift className="w-3 h-3" />
                     </div>
 
-                    <div className="flex items-center justify-between gap-1 mb-2">
+                    {/* Image Container with Absolute Top-Left & Top-Right Badges on Tablet/Desktop */}
+                    <div className="relative w-20 h-20 sm:w-full sm:h-32 shrink-0 rounded-xl bg-white dark:bg-[#f4f4f5] p-1.5 sm:pt-7 sm:pb-2.5 sm:px-3 flex items-center justify-center border border-emerald-100 dark:border-zinc-700/50 sm:mb-2.5 overflow-hidden">
                       <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                        className={`hidden sm:inline-flex items-center absolute top-2 left-2 z-10 text-[10px] font-bold px-2 py-0.5 rounded-md border shadow-2xs ${
                           isFreeReward
-                            ? "text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/70"
-                            : "text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/70"
+                            ? "text-emerald-900 bg-emerald-100/95 border-emerald-200/80 dark:text-emerald-300 dark:bg-zinc-900/90 dark:border-emerald-500/40"
+                            : "text-amber-900 bg-amber-100/95 border-amber-200/80 dark:text-amber-300 dark:bg-zinc-900/90 dark:border-amber-500/40"
                         }`}
                       >
                         পণ্য #{toBengaliDigits(itemPosition)}
                       </span>
                       <span
-                        className={`text-[10px] font-black text-white px-2 py-0.5 rounded-full shadow-2xs ${
+                        className={`hidden sm:inline-flex items-center absolute top-2 right-2 z-10 text-[10px] font-black text-white px-2 py-0.5 rounded-full shadow-2xs ${
                           isFreeReward ? "bg-emerald-600" : "bg-[#D9531E]"
                         }`}
                       >
                         {rewardBadgeText}
                       </span>
-                    </div>
-
-                    <div className="w-full h-20 sm:h-24 rounded-xl bg-white dark:bg-zinc-800 p-2 flex items-center justify-center border border-emerald-100 dark:border-zinc-700/60 mb-2">
                       <img
                         src={reward.thumbnail || FALLBACK_IMAGE}
                         alt={reward.title}
                         loading="lazy"
-                        className="w-full h-full object-contain"
+                        className="w-full h-full object-contain mix-blend-multiply"
                       />
                     </div>
 
-                    <h4 className="text-xs sm:text-[13px] font-extrabold text-zinc-900 dark:text-zinc-100 line-clamp-1">
-                      {reward.title}
-                    </h4>
-                    <span className="text-[10px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
-                      {reward.weight || "১ কেজি"}
-                    </span>
+                    {/* Product Details (with inline badges on mobile horizontal row) */}
+                    <div className="min-w-0 flex-1 flex flex-col justify-center sm:justify-start">
+                      <div className="flex sm:hidden items-center gap-1.5 mb-1 flex-wrap">
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border ${
+                            isFreeReward
+                              ? "text-emerald-800 bg-emerald-100/90 border-emerald-200/70 dark:text-emerald-300 dark:bg-emerald-500/15 dark:border-emerald-500/30"
+                              : "text-amber-800 bg-amber-100/90 border-amber-200/70 dark:text-amber-300 dark:bg-amber-500/15 dark:border-amber-500/30"
+                          }`}
+                        >
+                          পণ্য #{toBengaliDigits(itemPosition)}
+                        </span>
+                        <span
+                          className={`text-[10px] font-black text-white px-2 py-0.5 rounded-full shadow-2xs ${
+                            isFreeReward ? "bg-emerald-600" : "bg-[#D9531E]"
+                          }`}
+                        >
+                          {rewardBadgeText}
+                        </span>
+                      </div>
 
-                    <div className="mt-auto pt-1.5 flex items-baseline gap-1.5 flex-wrap">
+                      <h4 className="text-[13px] font-extrabold text-zinc-900 dark:text-zinc-100 line-clamp-2 sm:line-clamp-1 leading-snug">
+                        {reward.title}
+                      </h4>
+                      <span className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                        {reward.weight || "১ কেজি"}
+                      </span>
+                    </div>
+
+                    {/* Price */}
+                    <div className="shrink-0 flex flex-col sm:flex-row items-end sm:items-baseline gap-0.5 sm:gap-1.5 sm:mt-auto sm:pt-1.5 pl-1 sm:pl-0 flex-wrap">
                       {isFreeReward ? (
                         <>
-                          <span className="text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400">
+                          <span className="text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                             ফ্রি! (৳০)
                           </span>
-                          <span className="text-[11px] text-zinc-400 line-through font-semibold">
+                          <span className="text-[11px] text-zinc-400 dark:text-zinc-400 line-through font-semibold whitespace-nowrap">
                             {formatPrice(origPrice)}
                           </span>
                         </>
                       ) : (
                         <>
-                          <span className="text-xs sm:text-sm font-black text-[#D9531E] dark:text-amber-400">
+                          <span className="text-[13px] sm:text-sm font-black text-[#D9531E] dark:text-amber-400 whitespace-nowrap">
                             {formatPrice(discountedPrice)}
                           </span>
-                          <span className="text-[11px] text-zinc-400 line-through font-semibold">
+                          <span className="text-[11px] text-zinc-400 dark:text-zinc-400 line-through font-semibold whitespace-nowrap">
                             {formatPrice(origPrice)}
                           </span>
                         </>
@@ -438,11 +482,11 @@ export default function BuyXGetY({
                             >
                               <X className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                             </button>
-                            <div className="w-9 h-9 rounded-md bg-zinc-50 dark:bg-zinc-800 p-0.5 shrink-0">
+                            <div className="w-9 h-9 rounded-md bg-zinc-50 dark:bg-[#f4f4f5] p-0.5 shrink-0 overflow-hidden">
                               <img
                                 src={jar.thumbnail || FALLBACK_IMAGE}
                                 alt={jar.title}
-                                className="w-full h-full object-contain"
+                                className="w-full h-full object-contain mix-blend-multiply"
                               />
                             </div>
                             <div className="min-w-0 flex-1">
@@ -486,11 +530,11 @@ export default function BuyXGetY({
                         >
                           {rewardBadgeText}
                         </span>
-                        <div className="w-9 h-9 rounded-md bg-white dark:bg-zinc-800 p-0.5 shrink-0">
+                        <div className="w-9 h-9 rounded-md bg-white dark:bg-[#f4f4f5] p-0.5 shrink-0 overflow-hidden">
                           <img
                             src={reward.thumbnail || FALLBACK_IMAGE}
                             alt={reward.title}
-                            className="w-full h-full object-contain"
+                            className="w-full h-full object-contain mix-blend-multiply"
                           />
                         </div>
                         <div className="min-w-0 flex-1">
@@ -585,12 +629,12 @@ export default function BuyXGetY({
                             <Check className="w-3 h-3 stroke-[3]" />
                           </span>
                         )}
-                        <div className="w-full h-[72px] sm:h-[82px] mb-1.5 rounded-lg bg-white dark:bg-zinc-800 p-1.5 flex items-center justify-center border border-zinc-100 dark:border-zinc-700/60 shrink-0">
+                        <div className="w-full h-[72px] sm:h-[82px] mb-1.5 rounded-lg bg-white dark:bg-[#f4f4f5] p-1.5 flex items-center justify-center border border-zinc-100 dark:border-zinc-700/50 shrink-0 overflow-hidden">
                           <img
                             src={prod.thumbnail || FALLBACK_IMAGE}
                             alt={prod.title}
                             loading="lazy"
-                            className="w-full h-full object-contain"
+                            className="w-full h-full object-contain mix-blend-multiply"
                           />
                         </div>
                         <div className="flex flex-col flex-1">
@@ -618,7 +662,7 @@ export default function BuyXGetY({
                                   ? "bg-emerald-600 text-white"
                                   : isLockedOut
                                   ? "bg-zinc-200 dark:bg-zinc-800 text-zinc-400"
-                                  : "bg-emerald-600/10 group-hover:bg-emerald-600 text-emerald-800 group-hover:text-white"
+                                  : "bg-emerald-600/10 dark:bg-emerald-500/15 group-hover:bg-emerald-600 text-emerald-800 dark:text-emerald-300 group-hover:text-white"
                               }`}
                             >
                               {isSelected ? (
@@ -656,7 +700,7 @@ export default function BuyXGetY({
                       <span className="text-xs sm:text-sm text-zinc-400 dark:text-zinc-500 line-through font-bold">
                         {formatPrice(originalBundlePrice)}
                       </span>
-                      <span className="text-[11px] font-black text-[#0A6343] bg-[#D1F7E2] px-2.5 py-0.5 rounded-md border border-[#A3EBC5]">
+                      <span className="text-[11px] font-black text-[#0A6343] dark:text-emerald-300 bg-[#D1F7E2] dark:bg-emerald-500/20 px-2.5 py-0.5 rounded-md border border-[#A3EBC5] dark:border-emerald-500/30">
                         সাশ্রয়: {formatPrice(totalSavings)}!
                       </span>
                     </>
