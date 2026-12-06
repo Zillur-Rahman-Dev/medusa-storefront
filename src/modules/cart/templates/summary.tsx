@@ -28,6 +28,8 @@ const Summary = () => {
     flushSync,
   } = useCart()
 
+  const cartPayableTotal = Math.max(0, summary.subtotal - summary.discountTotal)
+
   const handleCheckout = async () => {
     if (isNavigating) return
     setIsNavigating(true)
@@ -61,7 +63,7 @@ const Summary = () => {
           )}
         </div>
 
-        {(summary.discountTotal > 0 || isSummarySkeleton) && (
+        {(summary.discountTotal > 0 || (isSummarySkeleton && isPromoMutating)) && (
           <div className="flex items-center justify-between gap-2">
             <span className="text-emerald-700 dark:text-emerald-400 font-medium">
               ডিসকাউন্ট
@@ -79,19 +81,7 @@ const Summary = () => {
           </div>
         )}
 
-        {summary.shippingTotal > 0 && !isSummarySkeleton && (
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-zinc-600 dark:text-zinc-400">ডেলিভারি চার্জ</span>
-            <span
-              className="font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums whitespace-nowrap"
-              data-testid="cart-shipping"
-            >
-              {formatPrice(summary.shippingTotal)}
-            </span>
-          </div>
-        )}
-
-        {(summary.promotions.length > 0 || isSummarySkeleton) && (
+        {(summary.promotions.length > 0 || (isSummarySkeleton && isPromoMutating)) && (
           <div className="pt-1">
             <AppliedPromotionsList
               promotions={summary.promotions}
@@ -125,12 +115,12 @@ const Summary = () => {
             className="text-xl font-bold text-zinc-900 dark:text-zinc-100 tabular-nums whitespace-nowrap"
             data-testid="cart-total"
           >
-            {formatPrice(summary.payableTotal)}
+            {formatPrice(cartPayableTotal)}
           </span>
         )}
       </div>
 
-      {(summary.totalSavings > 0 || isSummarySkeleton) && (
+      {(summary.totalSavings > 0 || (isSummarySkeleton && isPromoMutating)) && (
         <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 flex flex-col gap-0.5">
           <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-semibold">
             <span>মোট সাশ্রয় হয়েছে</span>

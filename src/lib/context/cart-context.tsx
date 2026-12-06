@@ -175,6 +175,7 @@ export function CartProvider({
   const prevInitialCartRef = useRef<HttpTypes.StoreCart | null | undefined>(initialCart)
   const hasClientMutatedRef = useRef(false)
   const mutationSeqRef = useRef(0)
+  const isPromoMutatingRef = useRef(false)
 
   const {
     data: cart = null,
@@ -312,7 +313,11 @@ export function CartProvider({
 
       const data = await res.json()
 
-      const isLatest = mutationSeqRef.current === syncSeq && !pendingResyncRef.current
+      if (mutationSeqRef.current !== syncSeq && !syncTimerRef.current) {
+        pendingResyncRef.current = true
+      }
+
+      const isLatest = mutationSeqRef.current === syncSeq && !pendingResyncRef.current && !syncTimerRef.current
       if (isLatest) {
         if (data?.cartDeleted || desiredItems.length === 0) {
           queryClient.setQueryData(CART_QUERY_KEY, null)
@@ -323,7 +328,7 @@ export function CartProvider({
     } catch (err) {
       console.error("[useCart] batch sync error:", err)
       overallSuccess = false
-      if (!pendingResyncRef.current) {
+      if (!pendingResyncRef.current && !syncTimerRef.current) {
         await queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY })
       }
       showToast("কার্ট আপডেট করতে সমস্যা হয়েছে, সার্ভারের সাথে পুনরায় সিঙ্ক করা হয়েছে।")
@@ -335,7 +340,7 @@ export function CartProvider({
         const waiters = syncWaitersRef.current.splice(0)
         waiters.forEach((fn) => fn(nextOk))
         overallSuccess = nextOk
-      } else {
+      } else if (!syncTimerRef.current && !isPromoMutatingRef.current && mutationSeqRef.current === syncSeq) {
         clearLoadingIndicators()
         const waiters = syncWaitersRef.current.splice(0)
         waiters.forEach((fn) => fn(overallSuccess))
@@ -417,9 +422,11 @@ export function CartProvider({
         badgeTimerRef.current = setTimeout(() => setIsBadgePulsing(false), 550)
 
         setVariantOrder((prev) => [input.variantId, ...prev.filter((k) => k !== input.variantId)])
-        setSkeletonVariantIds((prev) => new Set(prev).add(input.variantId))
-        setIsSummarySkeleton(true)
       }
+
+      // Lock skeleton ONLY on this item + summary until final sync completes
+      setSkeletonVariantIds((prev) => new Set(prev).add(input.variantId))
+      setIsSummarySkeleton(true)
 
       queryClient.setQueryData<HttpTypes.StoreCart | null>(CART_QUERY_KEY, (prev) => {
         const baseCart: any = prev || {
@@ -607,6 +614,14 @@ export function CartProvider({
       void queryClient.cancelQueries({ queryKey: CART_QUERY_KEY })
 
       setVariantOrder((prev) => prev.filter((k) => k !== targetKey))
+      // Summary totals/promos recalculate on delete; unrelated remaining items do NOT skeleton
+      setSkeletonVariantIds((prev) => {
+        if (!prev.has(targetKey)) return prev
+        const next = new Set(prev)
+        next.delete(targetKey)
+        return next
+      })
+      setIsSummarySkeleton(true)
 
       queryClient.setQueryData<HttpTypes.StoreCart | null>(CART_QUERY_KEY, (prev) => {
         if (!prev) return null
@@ -646,6 +661,10 @@ export function CartProvider({
       const currentCart = queryClient.getQueryData<HttpTypes.StoreCart | null>(CART_QUERY_KEY)
       const targetKey =
         findTargetVariantKey(currentCart?.items || [], variantIdOrLineId) || variantIdOrLineId
+
+      // Continuous Skeleton Lock from 1st click through last click ONLY on this item & summary
+      setSkeletonVariantIds((prev) => new Set(prev).add(targetKey))
+      setIsSummarySkeleton(true)
 
       queryClient.setQueryData<HttpTypes.StoreCart | null>(CART_QUERY_KEY, (prev) => {
         if (!prev) return prev
@@ -710,7 +729,7 @@ export function CartProvider({
     })
   }, [addItem, dismissUndo, undoItem])
 
-  // 5. Promo Code Mutations via TanStack Query useMutation (steady existing data -> smooth server swap)
+  // 5. Promo Code Mutations via TanStack Query useMutation
   const promoMutation = useMutation({
     mutationFn: async (codes: string[]) => {
       // Ensure any pending cart item sync finishes first so server cart exists and has latest items
@@ -718,10 +737,18 @@ export function CartProvider({
       return applyPromotions(codes)
     },
     onMutate: async () => {
+      isPromoMutatingRef.current = true
       hasClientMutatedRef.current = true
       mutationSeqRef.current += 1
       await queryClient.cancelQueries({ queryKey: CART_QUERY_KEY })
       setPromoError(null)
+      setIsSummarySkeleton(true)
+      const currentItems = consolidateCartItems(
+        queryClient.getQueryData<HttpTypes.StoreCart | null>(CART_QUERY_KEY)
+      )
+      setSkeletonVariantIds(
+        new Set(currentItems.map((i) => i.variantId || i.id).filter(Boolean) as string[])
+      )
     },
     onSuccess: async (res: any) => {
       if (res?.success && res?.cart) {
@@ -735,6 +762,12 @@ export function CartProvider({
     },
     onError: () => {
       setPromoError("প্রোমো কোড প্রয়োগ করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।")
+    },
+    onSettled: () => {
+      isPromoMutatingRef.current = false
+      if (!isSyncingRef.current && !syncTimerRef.current) {
+        clearLoadingIndicators()
+      }
     },
   })
 

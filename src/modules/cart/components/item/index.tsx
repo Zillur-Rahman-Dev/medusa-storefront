@@ -23,23 +23,16 @@ const Item = ({ item, type = "full" }: ItemProps) => {
 
   const itemKey = item.variantId || item.id
   const isItemSkeleton = item.isOptimistic || skeletonVariantIds.has(itemKey)
-
-  const primaryPromo = item.itemPromotions[0]
-  const savingsTextColor =
-    primaryPromo?.category === "shipping"
-      ? "text-sky-700 dark:text-sky-300"
-      : primaryPromo?.category === "gift"
-      ? "text-amber-800 dark:text-amber-300"
-      : "text-emerald-700 dark:text-emerald-400"
+  const savingsTextColor = "text-emerald-700 dark:text-emerald-400"
 
   return (
     <Table.Row className="w-full" data-testid="product-row">
-      {/* Square Product Image (no border) */}
+      {/* Square Product Image Card (small padding, soft contrast on both light & dark modes) */}
       <Table.Cell className="!pl-0 py-4 pr-3 w-[76px] sm:w-[92px] align-middle">
         <LocalizedClientLink
           href={`/products/${item.productHandle || ""}`}
           className={clx(
-            "relative block rounded-xl overflow-hidden bg-white dark:bg-zinc-800",
+            "relative block p-1.5 rounded-xl overflow-hidden bg-stone-100 dark:bg-zinc-800/90",
             {
               "w-16 h-16": type === "preview",
               "w-16 h-16 sm:w-20 sm:h-20": type === "full",
@@ -50,17 +43,12 @@ const Item = ({ item, type = "full" }: ItemProps) => {
             <img
               src={item.thumbnail}
               alt={item.title}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover rounded-lg"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center bg-amber-50 dark:bg-zinc-800 text-xl">
+            <div className="w-full h-full rounded-lg flex items-center justify-center bg-amber-50 dark:bg-zinc-900 text-xl">
               🍯
             </div>
-          )}
-          {item.isFreeItem && (
-            <span className="absolute top-0 right-0 bg-emerald-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-bl-md leading-none">
-              ফ্রি
-            </span>
           )}
         </LocalizedClientLink>
       </Table.Cell>
@@ -85,7 +73,7 @@ const Item = ({ item, type = "full" }: ItemProps) => {
           </p>
         )}
 
-        {isItemSkeleton ? (
+        {isItemSkeleton && item.itemPromotions.length > 0 ? (
           <div className="mt-1.5 min-h-[18px]">
             <InlineSkeleton className="h-4 w-20 rounded-full bg-emerald-100/80 dark:bg-emerald-900/40" />
           </div>
@@ -166,7 +154,9 @@ const Item = ({ item, type = "full" }: ItemProps) => {
         {isItemSkeleton ? (
           <div className="flex flex-col items-end gap-1">
             <InlineSkeleton className="h-5 w-16" />
-            <InlineSkeleton className="h-3.5 w-20 bg-emerald-100/90 dark:bg-emerald-900/50" />
+            {(item.isOptimistic || item.savingsAmount > 0 || item.isFreeItem) && (
+              <InlineSkeleton className="h-3.5 w-20 bg-emerald-100/90 dark:bg-emerald-900/50" />
+            )}
           </div>
         ) : (
           <div className="flex flex-col items-end">

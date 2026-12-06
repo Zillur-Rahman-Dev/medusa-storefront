@@ -72,6 +72,7 @@ export default function CartDropdown() {
 
   const isBusyUpdating = isCheckingOut || (isCheckoutPage && isPending && isDrawerOpen)
   const hasItems = items.length > 0
+  const drawerPayableTotal = Math.max(0, summary.subtotal - summary.discountTotal)
 
   const handleCheckoutClick = async (e: React.MouseEvent) => {
     e.preventDefault()
@@ -153,7 +154,7 @@ export default function CartDropdown() {
                         isSummaryDimmed ? "opacity-50" : "opacity-100"
                       }`}
                     >
-                      {formatPrice(summary.payableTotal)}
+                      {formatPrice(drawerPayableTotal)}
                     </span>
                   )}
                 </div>
@@ -291,28 +292,23 @@ export default function CartDropdown() {
                           className="relative py-3 sm:py-3.5 flex items-center gap-3 transition-colors"
                           data-testid="cart-item"
                         >
-                          {/* Square Product Image (no border, balanced for 3-line item card) */}
+                          {/* Square Product Image Card (small padding, soft contrast on both light & dark modes) */}
                           <LocalizedClientLink
                             href={`/products/${item.productHandle || ""}`}
                             onClick={closeDrawer}
-                            className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-xl overflow-hidden bg-white dark:bg-zinc-800 flex items-center justify-center relative group"
+                            className="w-16 h-16 sm:w-20 sm:h-20 p-1.5 shrink-0 rounded-xl overflow-hidden bg-stone-100 dark:bg-zinc-800/90 flex items-center justify-center relative group"
                           >
                             {item.thumbnail ? (
                               <img
                                 src={item.thumbnail}
                                 alt={item.title}
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-200"
                               />
                             ) : (
-                              <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-amber-50 to-orange-50 dark:from-zinc-800 dark:to-zinc-900 text-amber-700 dark:text-amber-400">
+                              <div className="w-full h-full rounded-lg flex flex-col items-center justify-center bg-amber-50 dark:bg-zinc-900 text-amber-700 dark:text-amber-400">
                                 <span className="text-xl">🍯</span>
                                 <span className="text-[9px]">মধু</span>
                               </div>
-                            )}
-                            {item.isFreeItem && (
-                              <span className="absolute top-0 right-0 bg-emerald-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-bl-md leading-none">
-                                ফ্রি
-                              </span>
                             )}
                           </LocalizedClientLink>
 
@@ -404,12 +400,18 @@ export default function CartDropdown() {
                               </div>
                             </div>
 
-                            {/* Line 3: Savings Amount + Promotion Tag/Logo (Exact-size Inline Skeleton or Dim) */}
+                            {/* Line 3: Savings Amount + Promotion Tag/Logo (Exact-size Inline Skeleton when relevant) */}
                             <ItemSavingsLine
                               savingsAmount={item.savingsAmount}
                               isFreeItem={item.isFreeItem}
                               itemPromotions={item.itemPromotions}
-                              isSkeleton={isItemSkeleton}
+                              isSkeleton={
+                                isItemSkeleton &&
+                                (item.isOptimistic ||
+                                  item.savingsAmount > 0 ||
+                                  item.isFreeItem ||
+                                  item.itemPromotions.length > 0)
+                              }
                               isDimmed={isItemDimmed}
                             />
                           </div>
@@ -418,10 +420,10 @@ export default function CartDropdown() {
                     })}
                   </div>
 
-                  {/* Cart Bottom Section: Promotions, Promo Input, Total, Checkout Button & Underlined Cart Link */}
-                  <div className="p-4 sm:p-5 border-t border-zinc-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex flex-col gap-y-2.5 shrink-0">
+                  {/* Compact Bottom Section: Promotions, Promo Input, Savings, Total, Checkout Button & Underlined Cart Link */}
+                  <div className="p-3.5 sm:p-4 border-t border-zinc-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex flex-col gap-y-2 shrink-0">
                     {/* Applied Promotions (Separate pills; Manual has ×, Automatic has no ×) */}
-                    {(summary.promotions.length > 0 || isSummarySkeleton) && (
+                    {(summary.promotions.length > 0 || (isSummarySkeleton && isPromoMutating)) && (
                       <AppliedPromotionsList
                         promotions={summary.promotions}
                         isSkeleton={isSummarySkeleton}
@@ -440,7 +442,7 @@ export default function CartDropdown() {
                     />
 
                     {/* Total Savings Strip */}
-                    {(summary.totalSavings > 0 || isSummarySkeleton) && (
+                    {(summary.totalSavings > 0 || (isSummarySkeleton && isPromoMutating)) && (
                       <div className="flex items-center justify-between gap-2 text-xs min-h-[18px]">
                         <span className="text-emerald-700 dark:text-emerald-400 font-medium">
                           মোট সাশ্রয় হয়েছে:
@@ -464,19 +466,9 @@ export default function CartDropdown() {
                       </div>
                     )}
 
-                    {/* Shipping Charge (if already attached to cart) */}
-                    {summary.shippingTotal > 0 && !isSummarySkeleton && (
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-zinc-600 dark:text-zinc-400">ডেলিভারি চার্জ</span>
-                        <span className={`font-medium text-zinc-800 dark:text-zinc-200 ${isSummaryDimmed ? "opacity-50" : ""}`}>
-                          {formatPrice(summary.shippingTotal)}
-                        </span>
-                      </div>
-                    )}
-
                     {/* Total Price Row */}
                     <div className="flex items-center justify-between text-base pt-0.5">
-                      <span className="font-normal text-zinc-800 dark:text-zinc-300">
+                      <span className="font-semibold text-zinc-800 dark:text-zinc-200">
                         মোট:
                       </span>
                       {isSummarySkeleton ? (
@@ -488,7 +480,7 @@ export default function CartDropdown() {
                           }`}
                           data-testid="cart-subtotal"
                         >
-                          {formatPrice(summary.payableTotal)}
+                          {formatPrice(drawerPayableTotal)}
                         </span>
                       )}
                     </div>
@@ -498,7 +490,7 @@ export default function CartDropdown() {
                       type="button"
                       onClick={handleCheckoutClick}
                       disabled={isBusyUpdating}
-                      className="w-full h-12 rounded-xl bg-[#f26522] hover:bg-[#e05514] active:scale-[0.99] text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all shadow-md shadow-orange-500/25 cursor-pointer disabled:opacity-80 tracking-wide"
+                      className="w-full h-11 rounded-xl bg-[#f26522] hover:bg-[#e05514] active:scale-[0.99] text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all shadow-md shadow-orange-500/25 cursor-pointer disabled:opacity-80 tracking-wide"
                     >
                       {isBusyUpdating ? (
                         <>

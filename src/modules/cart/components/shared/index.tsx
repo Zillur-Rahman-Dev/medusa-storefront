@@ -99,14 +99,6 @@ export function ItemSavingsLine({
     return null
   }
 
-  const primaryPromo = itemPromotions[0]
-  const textColorClass =
-    primaryPromo?.category === "shipping"
-      ? "text-sky-700 dark:text-sky-300"
-      : primaryPromo?.category === "gift"
-      ? "text-amber-800 dark:text-amber-300"
-      : "text-emerald-700 dark:text-emerald-400"
-
   return (
     <div
       className={`mt-1 min-h-[18px] flex items-center justify-between gap-2 w-full text-[11px] sm:text-xs transition-opacity duration-150 ${
@@ -117,7 +109,7 @@ export function ItemSavingsLine({
         <PromoTagBadges itemPromotions={itemPromotions} />
       </div>
 
-      <span className={`font-medium tabular-nums whitespace-nowrap shrink-0 ml-auto ${textColorClass}`}>
+      <span className="font-semibold tabular-nums whitespace-nowrap shrink-0 ml-auto text-emerald-700 dark:text-emerald-400">
         {isFreeItem
           ? savingsAmount > 0
             ? `ফ্রি (সাশ্রয় ${formatPrice(savingsAmount)})`
