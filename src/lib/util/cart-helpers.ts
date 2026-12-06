@@ -121,7 +121,7 @@ export type ConsolidatedCartItem = {
 export type CartSummaryData = {
   totalItems: number
   subtotal: number
-  compareAtSubtotal: number
+  compareAtSavings: number
   discountTotal: number
   shippingTotal: number
   payableTotal: number
@@ -249,29 +249,33 @@ export function consolidateCartItems(
 
     let originalUnitPrice = unitPrice
     let currentUnitPrice = unitPrice
-    let originalTotal = unitPrice * quantity
-    let currentTotal = unitPrice * quantity
+    // Base selling total (before cart/promo adjustments, using Medusa unit_price)
+    const sellingTotal =
+      !isOptimistic && rawOriginalTotalSum > 0
+        ? rawOriginalTotalSum
+        : unitPrice * quantity
+    // Regular/MRP total (only higher if product has a compare_at regular price > unit_price)
+    const regularUnit =
+      compareAtUnit > unitPrice
+        ? compareAtUnit
+        : rawOriginalUnit > unitPrice
+        ? rawOriginalUnit
+        : unitPrice
+    const originalTotal = regularUnit * quantity
+    let currentTotal = sellingTotal
 
     if (!isOptimistic && rawOriginalTotalSum > rawTotalSum) {
-      originalTotal = rawOriginalTotalSum
       currentTotal = rawTotalSum
-      originalUnitPrice = Math.round(originalTotal / quantity)
+      originalUnitPrice = regularUnit
       currentUnitPrice = Math.round(currentTotal / quantity)
     } else if (!isOptimistic && adjAmount > 0) {
-      originalTotal = unitPrice * quantity
-      currentTotal = Math.max(0, originalTotal - adjAmount)
-      originalUnitPrice = unitPrice
+      currentTotal = Math.max(0, sellingTotal - adjAmount)
+      originalUnitPrice = regularUnit
       currentUnitPrice = Math.round(currentTotal / quantity)
-    } else if (compareAtUnit > unitPrice) {
-      originalUnitPrice = compareAtUnit
+    } else {
+      originalUnitPrice = regularUnit
       currentUnitPrice = unitPrice
-      originalTotal = compareAtUnit * quantity
-      currentTotal = unitPrice * quantity
-    } else if (rawOriginalUnit > unitPrice) {
-      originalUnitPrice = rawOriginalUnit
-      currentUnitPrice = unitPrice
-      originalTotal = rawOriginalUnit * quantity
-      currentTotal = unitPrice * quantity
+      currentTotal = sellingTotal
     }
 
     const hasFreeAdj = adjustments.some((a) => {
@@ -398,13 +402,16 @@ export function getCartSummary(
 ): CartSummaryData {
   const totalItems = items.reduce((acc, item) => acc + item.quantity, 0)
 
-  // Base subtotal (original unit prices before promo adjustments)
-  const subtotal = items.reduce((acc, item) => acc + item.originalTotal, 0)
+  // Real selling subtotal (sum of Medusa unit_price * quantity before promo adjustments)
+  const subtotal = items.reduce((acc, item) => {
+    const rawUnit = Number((item.raw as any)?.unit_price ?? item.unitPrice ?? 0)
+    return acc + rawUnit * item.quantity
+  }, 0)
+
   const itemsNetTotal = items.reduce((acc, item) => acc + item.currentTotal, 0)
-  const itemSavingsSum = items.reduce((acc, item) => acc + item.savingsAmount, 0)
+  const lineLevelPromoDiscount = Math.max(0, subtotal - itemsNetTotal)
 
   const serverDiscountTotal = Number((cart as any)?.discount_total ?? 0)
-  const lineLevelPromoDiscount = Math.max(0, subtotal - itemsNetTotal)
   const discountTotal =
     serverDiscountTotal > 0 ? serverDiscountTotal : lineLevelPromoDiscount
 
@@ -466,27 +473,22 @@ export function getCartSummary(
     }
   }
 
-  // Compare-at savings not already counted inside server discount_total
+  // Regular-price vs sale-price savings (computed once, never added to subtotal/payableTotal)
   let compareAtSavings = 0
   for (const item of items) {
-    const compareAt = Number(
-      (item.raw as any)?.compare_at_unit_price ||
-        (item.raw as any)?.variant?.calculated_price?.original_amount ||
-        (item.raw as any)?.metadata?.regular_price ||
-        0
-    )
-    if (compareAt > item.originalUnitPrice) {
-      compareAtSavings += (compareAt - item.originalUnitPrice) * item.quantity
+    const rawUnit = Number((item.raw as any)?.unit_price ?? item.unitPrice ?? 0)
+    if (item.originalUnitPrice > rawUnit) {
+      compareAtSavings += (item.originalUnitPrice - rawUnit) * item.quantity
     }
   }
 
-  const totalSavings = Math.max(itemSavingsSum, discountTotal) + compareAtSavings
+  const totalSavings = discountTotal + compareAtSavings
   const payableTotal = Math.max(0, subtotal - discountTotal + shippingTotal)
 
   return {
     totalItems,
     subtotal,
-    compareAtSubtotal: subtotal + compareAtSavings,
+    compareAtSavings,
     discountTotal,
     shippingTotal,
     payableTotal,

@@ -1,11 +1,9 @@
 "use client"
 
-import React, { useEffect } from "react"
+import React from "react"
 import { HttpTypes } from "@medusajs/types"
-import { useQueryClient } from "@tanstack/react-query"
 import { RotateCcw, X } from "lucide-react"
 import Divider from "@modules/common/components/divider"
-import { CART_QUERY_KEY } from "@lib/context/cart-context"
 import { useCart } from "@lib/hooks/use-cart"
 import EmptyCartMessage from "../components/empty-cart-message"
 import SignInPrompt from "../components/sign-in-prompt"
@@ -14,21 +12,11 @@ import ItemsTemplate from "./items"
 import Summary from "./summary"
 
 const CartTemplate = ({
-  initialCart,
   customer,
 }: {
   initialCart?: HttpTypes.StoreCart | null
   customer: HttpTypes.StoreCustomer | null
 }) => {
-  const queryClient = useQueryClient()
-
-  // Seed SSR cart if TanStack Query cache doesn't have one yet
-  useEffect(() => {
-    if (initialCart && !queryClient.getQueryData(CART_QUERY_KEY)) {
-      queryClient.setQueryData(CART_QUERY_KEY, initialCart)
-    }
-  }, [initialCart, queryClient])
-
   const {
     items,
     freeShippingProgress,

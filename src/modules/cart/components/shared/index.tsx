@@ -42,8 +42,36 @@ function getPromoToneClasses(category: PromoCategory): string {
 }
 
 /**
- * 3rd-line item savings display with promotion tag/logo matching text color.
- * Shows exact-size skeleton on initial/new-item/promo sync, and opacity-50 on qty change.
+ * Renders promo tag/logo badges matching text color.
+ */
+export function PromoTagBadges({
+  itemPromotions,
+}: {
+  itemPromotions: AppliedPromoDisplay[]
+}) {
+  if (!itemPromotions || itemPromotions.length === 0) return null
+
+  return (
+    <div className="flex items-center flex-wrap gap-1">
+      {itemPromotions.map((promo) => {
+        const promoTone = getPromoToneClasses(promo.category)
+        return (
+          <span
+            key={promo.id}
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[10px] font-semibold leading-none ${promoTone}`}
+          >
+            <PromoCategoryIcon category={promo.category} className="w-2.5 h-2.5 shrink-0" />
+            <span className="truncate max-w-[110px]">{promo.label}</span>
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * 3rd-line item savings display: Promo tag(s) on LEFT, Savings amount on RIGHT.
+ * Shows exact-size skeleton only on brand-new optimistic item sync.
  */
 export function ItemSavingsLine({
   savingsAmount,
@@ -60,9 +88,9 @@ export function ItemSavingsLine({
 }) {
   if (isSkeleton) {
     return (
-      <div className="mt-1 min-h-[18px] flex items-center gap-1.5">
-        <InlineSkeleton className="h-3.5 w-24 bg-emerald-100/90 dark:bg-emerald-900/50" />
+      <div className="mt-1 min-h-[18px] flex items-center justify-between gap-2 w-full">
         <InlineSkeleton className="h-4 w-16 rounded-full bg-emerald-100/80 dark:bg-emerald-900/40" />
+        <InlineSkeleton className="h-3.5 w-20 bg-emerald-100/90 dark:bg-emerald-900/50" />
       </div>
     )
   }
@@ -72,10 +100,6 @@ export function ItemSavingsLine({
   }
 
   const primaryPromo = itemPromotions[0]
-  const toneClasses = primaryPromo
-    ? getPromoToneClasses(primaryPromo.category)
-    : "bg-emerald-50 text-emerald-700 border-emerald-200/90 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70"
-
   const textColorClass =
     primaryPromo?.category === "shipping"
       ? "text-sky-700 dark:text-sky-300"
@@ -85,30 +109,21 @@ export function ItemSavingsLine({
 
   return (
     <div
-      className={`mt-1 min-h-[18px] flex items-center flex-wrap gap-1.5 text-[11px] sm:text-xs transition-opacity duration-150 ${
+      className={`mt-1 min-h-[18px] flex items-center justify-between gap-2 w-full text-[11px] sm:text-xs transition-opacity duration-150 ${
         isDimmed ? "opacity-50" : "opacity-100"
       }`}
     >
-      <span className={`font-medium ${textColorClass}`}>
+      <div className="min-w-0">
+        <PromoTagBadges itemPromotions={itemPromotions} />
+      </div>
+
+      <span className={`font-medium tabular-nums whitespace-nowrap shrink-0 ml-auto ${textColorClass}`}>
         {isFreeItem
           ? savingsAmount > 0
             ? `ফ্রি (সাশ্রয় ${formatPrice(savingsAmount)})`
             : "ফ্রি উপহার"
           : `সাশ্রয় ${formatPrice(savingsAmount)}`}
       </span>
-
-      {itemPromotions.map((promo) => {
-        const promoTone = getPromoToneClasses(promo.category)
-        return (
-          <span
-            key={promo.id}
-            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[10px] font-semibold leading-none ${promoTone}`}
-          >
-            <PromoCategoryIcon category={promo.category} className="w-2.5 h-2.5 shrink-0" />
-            <span className="truncate max-w-[110px]">{promo.label}</span>
-          </span>
-        )
-      })}
     </div>
   )
 }

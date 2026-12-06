@@ -291,11 +291,11 @@ export default function CartDropdown() {
                           className="relative py-3 sm:py-3.5 flex items-center gap-3 transition-colors"
                           data-testid="cart-item"
                         >
-                          {/* Square Product Image (balanced for 3-line item card) */}
+                          {/* Square Product Image (no border, balanced for 3-line item card) */}
                           <LocalizedClientLink
                             href={`/products/${item.productHandle || ""}`}
                             onClick={closeDrawer}
-                            className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-xl overflow-hidden bg-white dark:bg-zinc-800 border border-zinc-200/90 dark:border-zinc-700/80 flex items-center justify-center relative group"
+                            className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-xl overflow-hidden bg-white dark:bg-zinc-800 flex items-center justify-center relative group"
                           >
                             {item.thumbnail ? (
                               <img
@@ -378,7 +378,7 @@ export default function CartDropdown() {
                                 </button>
                               </div>
 
-                              <div className="flex items-baseline gap-1.5 shrink-0 min-h-[20px]">
+                              <div className="flex items-baseline gap-1.5 shrink-0 min-h-[20px] tabular-nums whitespace-nowrap">
                                 {isItemSkeleton ? (
                                   <InlineSkeleton className="h-4 w-16" />
                                 ) : (
@@ -441,15 +441,20 @@ export default function CartDropdown() {
 
                     {/* Total Savings Strip */}
                     {(summary.totalSavings > 0 || isSummarySkeleton) && (
-                      <div className="flex items-center justify-between text-xs min-h-[18px]">
+                      <div className="flex items-center justify-between gap-2 text-xs min-h-[18px]">
                         <span className="text-emerald-700 dark:text-emerald-400 font-medium">
-                          মোট সাশ্রয়:
+                          মোট সাশ্রয় হয়েছে:
+                          {!isSummarySkeleton && summary.compareAtSavings > 0 && summary.discountTotal > 0 && (
+                            <span className="ml-1 text-[10px] opacity-80">
+                              (পণ্য ছাড় + প্রোমো)
+                            </span>
+                          )}
                         </span>
                         {isSummarySkeleton ? (
                           <InlineSkeleton className="h-3.5 w-16 bg-emerald-100/90 dark:bg-emerald-900/50" />
                         ) : (
                           <span
-                            className={`font-bold text-emerald-700 dark:text-emerald-400 transition-opacity duration-150 ${
+                            className={`font-bold text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap transition-opacity duration-150 ${
                               isSummaryDimmed ? "opacity-50" : "opacity-100"
                             }`}
                           >
@@ -478,7 +483,7 @@ export default function CartDropdown() {
                         <InlineSkeleton className="h-6 w-24" />
                       ) : (
                         <span
-                          className={`text-lg font-bold text-zinc-900 dark:text-zinc-100 transition-opacity duration-150 ${
+                          className={`text-lg font-bold text-zinc-900 dark:text-zinc-100 tabular-nums whitespace-nowrap transition-opacity duration-150 ${
                             isSummaryDimmed ? "opacity-50" : "opacity-100"
                           }`}
                           data-testid="cart-subtotal"

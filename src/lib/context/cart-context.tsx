@@ -173,6 +173,8 @@ export function CartProvider({
   const rapidClicksRef = useRef<Record<string, number>>({})
   const rapidResetTimersRef = useRef<Record<string, NodeJS.Timeout>>({})
   const prevInitialCartRef = useRef<HttpTypes.StoreCart | null | undefined>(initialCart)
+  const hasClientMutatedRef = useRef(false)
+  const mutationSeqRef = useRef(0)
 
   const {
     data: cart = null,
@@ -180,10 +182,20 @@ export function CartProvider({
     isFetching,
   } = useQuery<HttpTypes.StoreCart | null>({
     queryKey: CART_QUERY_KEY,
-    queryFn: fetchCartFromApi,
+    queryFn: async () => {
+      const seqAtStart = mutationSeqRef.current
+      if (isSyncingRef.current || syncTimerRef.current) {
+        return queryClient.getQueryData<HttpTypes.StoreCart | null>(CART_QUERY_KEY) ?? null
+      }
+      const fetched = await fetchCartFromApi()
+      if (mutationSeqRef.current !== seqAtStart || isSyncingRef.current || syncTimerRef.current) {
+        return queryClient.getQueryData<HttpTypes.StoreCart | null>(CART_QUERY_KEY) ?? null
+      }
+      return fetched
+    },
     initialData: initialCart,
-    staleTime: 10 * 1000,
-    refetchOnWindowFocus: true,
+    staleTime: 30 * 1000,
+    refetchOnWindowFocus: false,
     refetchOnReconnect: true,
   })
 
@@ -194,11 +206,11 @@ export function CartProvider({
     }
   }, [initialShippingOptions])
 
-  // Sync SSR initialCart updates into TanStack Query cache when no local sync is pending
+  // Sync SSR initialCart updates ONLY if no client mutation has taken place yet
   useEffect(() => {
     if (prevInitialCartRef.current === initialCart) return
     prevInitialCartRef.current = initialCart
-    if (!isSyncingRef.current && !syncTimerRef.current) {
+    if (!hasClientMutatedRef.current && !isSyncingRef.current && !syncTimerRef.current) {
       queryClient.setQueryData(CART_QUERY_KEY, initialCart ?? null)
     }
   }, [initialCart, queryClient])
@@ -271,9 +283,12 @@ export function CartProvider({
     }
 
     isSyncingRef.current = true
+    const syncSeq = mutationSeqRef.current
     let overallSuccess = true
 
     try {
+      await queryClient.cancelQueries({ queryKey: CART_QUERY_KEY })
+
       const currentCart = queryClient.getQueryData<HttpTypes.StoreCart | null>(CART_QUERY_KEY)
       const consolidated = consolidateCartItems(currentCart)
       const desiredItems = consolidated
@@ -297,21 +312,20 @@ export function CartProvider({
 
       const data = await res.json()
 
-      if (data?.cartDeleted || desiredItems.length === 0) {
-        queryClient.setQueryData(CART_QUERY_KEY, null)
-      } else if (data?.cart) {
-        // Only overwrite cache if no newer pending edits queued while this request was in flight
-        if (!pendingResyncRef.current) {
+      const isLatest = mutationSeqRef.current === syncSeq && !pendingResyncRef.current
+      if (isLatest) {
+        if (data?.cartDeleted || desiredItems.length === 0) {
+          queryClient.setQueryData(CART_QUERY_KEY, null)
+        } else if (data?.cart) {
           queryClient.setQueryData(CART_QUERY_KEY, data.cart)
         }
-      } else if (!pendingResyncRef.current) {
-        await queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY })
       }
     } catch (err) {
       console.error("[useCart] batch sync error:", err)
       overallSuccess = false
-      // Re-fetch real server state on error to prevent stale/corrupted optimistic state
-      await queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY })
+      if (!pendingResyncRef.current) {
+        await queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY })
+      }
       showToast("কার্ট আপডেট করতে সমস্যা হয়েছে, সার্ভারের সাথে পুনরায় সিঙ্ক করা হয়েছে।")
     } finally {
       isSyncingRef.current = false
@@ -393,6 +407,10 @@ export function CartProvider({
       const nextQty = Math.min(MAX_ITEM_QUANTITY, existingTotalQty + addQty)
       const isNewItem = existing.length === 0
 
+      hasClientMutatedRef.current = true
+      mutationSeqRef.current += 1
+      void queryClient.cancelQueries({ queryKey: CART_QUERY_KEY })
+
       if (isNewItem) {
         setIsBadgePulsing(true)
         if (badgeTimerRef.current) clearTimeout(badgeTimerRef.current)
@@ -401,9 +419,6 @@ export function CartProvider({
         setVariantOrder((prev) => [input.variantId, ...prev.filter((k) => k !== input.variantId)])
         setSkeletonVariantIds((prev) => new Set(prev).add(input.variantId))
         setIsSummarySkeleton(true)
-      } else {
-        setDimmedVariantIds((prev) => new Set(prev).add(input.variantId))
-        setIsSummaryDimmed(true)
       }
 
       queryClient.setQueryData<HttpTypes.StoreCart | null>(CART_QUERY_KEY, (prev) => {
@@ -486,6 +501,10 @@ export function CartProvider({
 
       const grouped = Array.from(groupedMap.values())
       if (grouped.length === 0) return false
+
+      hasClientMutatedRef.current = true
+      mutationSeqRef.current += 1
+      void queryClient.cancelQueries({ queryKey: CART_QUERY_KEY })
 
       setIsBadgePulsing(true)
       if (badgeTimerRef.current) clearTimeout(badgeTimerRef.current)
@@ -583,7 +602,10 @@ export function CartProvider({
         undoTimerRef.current = setTimeout(() => setUndoItem(null), 4500)
       }
 
-      setIsSummaryDimmed(true)
+      hasClientMutatedRef.current = true
+      mutationSeqRef.current += 1
+      void queryClient.cancelQueries({ queryKey: CART_QUERY_KEY })
+
       setVariantOrder((prev) => prev.filter((k) => k !== targetKey))
 
       queryClient.setQueryData<HttpTypes.StoreCart | null>(CART_QUERY_KEY, (prev) => {
@@ -605,7 +627,7 @@ export function CartProvider({
     [queryClient, scheduleSync]
   )
 
-  // 3. Update Item Quantity (0ms Optimistic + Dim without Flicker)
+  // 3. Update Item Quantity (0ms Optimistic, steady values without flicker)
   const updateItemQuantity = useCallback(
     (variantIdOrLineId: string, nextQuantity: number) => {
       if (nextQuantity <= 0) {
@@ -617,12 +639,13 @@ export function CartProvider({
         return
       }
 
+      hasClientMutatedRef.current = true
+      mutationSeqRef.current += 1
+      void queryClient.cancelQueries({ queryKey: CART_QUERY_KEY })
+
       const currentCart = queryClient.getQueryData<HttpTypes.StoreCart | null>(CART_QUERY_KEY)
       const targetKey =
         findTargetVariantKey(currentCart?.items || [], variantIdOrLineId) || variantIdOrLineId
-
-      setDimmedVariantIds((prev) => new Set(prev).add(targetKey))
-      setIsSummaryDimmed(true)
 
       queryClient.setQueryData<HttpTypes.StoreCart | null>(CART_QUERY_KEY, (prev) => {
         if (!prev) return prev
@@ -636,11 +659,22 @@ export function CartProvider({
             if (matches) {
               if (!updatedFirst) {
                 updatedFirst = true
+                const oldQty = Math.max(1, item.quantity || 1)
+                const ratio = nextQuantity / oldQty
+                const prevTotal = typeof (item as any).total === "number" ? (item as any).total : item.unit_price * oldQty
+                const prevOrigTotal = typeof (item as any).original_total === "number" ? (item as any).original_total : item.unit_price * oldQty
+                const nextAdjs = Array.isArray((item as any).adjustments)
+                  ? (item as any).adjustments.map((a: any) => ({
+                      ...a,
+                      amount: Math.round(Number(a?.amount || 0) * ratio),
+                    }))
+                  : []
                 return {
                   ...item,
                   quantity: nextQuantity,
-                  total: item.unit_price * nextQuantity,
-                  original_total: ((item as any).original_unit_price || item.unit_price) * nextQuantity,
+                  total: Math.round(prevTotal * ratio),
+                  original_total: Math.round(prevOrigTotal * ratio),
+                  adjustments: nextAdjs,
                 }
               }
               return null
@@ -676,25 +710,22 @@ export function CartProvider({
     })
   }, [addItem, dismissUndo, undoItem])
 
-  // 5. Promo Code Mutations via TanStack Query useMutation
+  // 5. Promo Code Mutations via TanStack Query useMutation (steady existing data -> smooth server swap)
   const promoMutation = useMutation({
     mutationFn: async (codes: string[]) => {
       // Ensure any pending cart item sync finishes first so server cart exists and has latest items
       await flushSync()
       return applyPromotions(codes)
     },
-    onMutate: () => {
+    onMutate: async () => {
+      hasClientMutatedRef.current = true
+      mutationSeqRef.current += 1
+      await queryClient.cancelQueries({ queryKey: CART_QUERY_KEY })
       setPromoError(null)
-      setIsSummarySkeleton(true)
-      const currentItems = consolidateCartItems(
-        queryClient.getQueryData<HttpTypes.StoreCart | null>(CART_QUERY_KEY)
-      )
-      setSkeletonVariantIds(
-        new Set(currentItems.map((i) => i.variantId || i.id).filter(Boolean) as string[])
-      )
     },
     onSuccess: async (res: any) => {
       if (res?.success && res?.cart) {
+        mutationSeqRef.current += 1
         queryClient.setQueryData(CART_QUERY_KEY, res.cart)
       } else if (res && !res.success) {
         setPromoError(res.error || "প্রোমো কোডটি সঠিক নয় বা এর মেয়াদ শেষ হয়ে গেছে।")
@@ -704,10 +735,6 @@ export function CartProvider({
     },
     onError: () => {
       setPromoError("প্রোমো কোড প্রয়োগ করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।")
-    },
-    onSettled: () => {
-      setIsSummarySkeleton(false)
-      setSkeletonVariantIds(new Set())
     },
   })
 
