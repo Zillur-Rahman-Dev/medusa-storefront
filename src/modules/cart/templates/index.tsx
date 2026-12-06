@@ -29,7 +29,7 @@ const CartTemplate = ({
   const hasItems = items.length > 0
 
   return (
-    <div className="py-8 sm:py-12">
+    <div className="py-5 sm:py-10">
       <div className="content-container" data-testid="cart-container">
         {undoItem && (
           <div className="mb-4 px-4 py-2.5 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white text-xs sm:text-sm flex items-center justify-between gap-3">
@@ -56,12 +56,12 @@ const CartTemplate = ({
         )}
 
         {isInitialLoading ? (
-          <div className="grid grid-cols-1 small:grid-cols-[1fr_380px] gap-8 small:gap-x-12">
-            <div className="space-y-4 py-6">
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6 lg:gap-10">
+            <div className="space-y-4 py-4">
               <InlineSkeleton className="h-8 w-44 block" />
               {[1, 2, 3].map((k) => (
                 <div key={k} className="flex items-center gap-4 py-3 border-b border-zinc-100 dark:border-zinc-800">
-                  <InlineSkeleton className="w-20 h-20 rounded-xl shrink-0" />
+                  <InlineSkeleton className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl shrink-0" />
                   <div className="flex-1 space-y-2">
                     <InlineSkeleton className="h-4 w-2/3 block" />
                     <InlineSkeleton className="h-4 w-1/3 block" />
@@ -70,15 +70,15 @@ const CartTemplate = ({
                 </div>
               ))}
             </div>
-            <div className="py-6 space-y-4">
+            <div className="py-4 space-y-4">
               <InlineSkeleton className="h-7 w-36 block" />
               <InlineSkeleton className="h-28 w-full rounded-xl block" />
               <InlineSkeleton className="h-12 w-full rounded-xl block" />
             </div>
           </div>
         ) : hasItems ? (
-          <div className="grid grid-cols-1 small:grid-cols-[1fr_380px] gap-8 small:gap-x-12 items-start">
-            <div className="flex flex-col bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-4 sm:p-6 gap-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-5 lg:gap-8 items-start">
+            <div className="flex flex-col bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-4 sm:p-6 gap-y-4">
               {!customer && (
                 <>
                   <SignInPrompt />
@@ -94,7 +94,7 @@ const CartTemplate = ({
             </div>
 
             <div className="relative">
-              <div className="flex flex-col gap-y-6 sticky top-20 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-5 sm:p-6">
+              <div className="flex flex-col gap-y-6 lg:sticky lg:top-20 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-4 sm:p-6">
                 <Summary />
               </div>
             </div>

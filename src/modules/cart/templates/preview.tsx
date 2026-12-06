@@ -2,7 +2,7 @@
 
 import repeat from "@lib/util/repeat"
 import { HttpTypes } from "@medusajs/types"
-import { Table, clx } from "@medusajs/ui"
+import { clx } from "@medusajs/ui"
 import { consolidateCartItems } from "@lib/util/cart-helpers"
 import Item from "@modules/cart/components/item"
 import SkeletonLineItem from "@modules/skeletons/components/skeleton-line-item"
@@ -17,20 +17,17 @@ const ItemsPreviewTemplate = ({ cart }: ItemsTemplateProps) => {
 
   return (
     <div
-      className={clx({
-        "pl-[1px] overflow-y-scroll overflow-x-hidden no-scrollbar max-h-[420px]":
+      className={clx("divide-y divide-zinc-100 dark:divide-zinc-800", {
+        "overflow-y-scroll overflow-x-hidden no-scrollbar max-h-[420px]":
           hasOverflow,
       })}
+      data-testid="items-table"
     >
-      <Table>
-        <Table.Body data-testid="items-table">
-          {cart?.items
-            ? items.map((item) => (
-                <Item key={item.variantId || item.id} item={item} type="preview" />
-              ))
-            : repeat(5).map((i) => <SkeletonLineItem key={i} />)}
-        </Table.Body>
-      </Table>
+      {cart?.items
+        ? items.map((item) => (
+            <Item key={item.variantId || item.id} item={item} type="preview" />
+          ))
+        : repeat(5).map((i) => <SkeletonLineItem key={i} />)}
     </div>
   )
 }

@@ -1,13 +1,16 @@
 "use client"
 
 import React from "react"
-import { Table, Text, clx } from "@medusajs/ui"
 import { Minus, Plus, Trash2 } from "lucide-react"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { useCart } from "@lib/hooks/use-cart"
 import { ConsolidatedCartItem, MAX_ITEM_QUANTITY } from "@lib/util/cart-helpers"
 import { formatPrice, formatSize } from "@lib/util/money"
-import { InlineSkeleton, PromoTagBadges } from "@modules/cart/components/shared"
+import {
+  InlineSkeleton,
+  ItemSavingsLine,
+  PromoTagBadges,
+} from "@modules/cart/components/shared"
 
 type ItemProps = {
   item: ConsolidatedCartItem
@@ -15,35 +18,58 @@ type ItemProps = {
 }
 
 const Item = ({ item, type = "full" }: ItemProps) => {
-  const {
-    skeletonVariantIds,
-    updateItemQuantity,
-    deleteItem,
-  } = useCart()
+  const { skeletonVariantIds, updateItemQuantity, deleteItem } = useCart()
 
   const itemKey = item.variantId || item.id
   const isItemSkeleton = item.isOptimistic || skeletonVariantIds.has(itemKey)
-  const savingsTextColor = "text-emerald-700 dark:text-emerald-400"
+  const showSavingsSkeleton =
+    isItemSkeleton &&
+    (item.isOptimistic ||
+      item.savingsAmount > 0 ||
+      item.isFreeItem ||
+      item.itemPromotions.length > 0)
+
+  const stepperControl = (
+    <div className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 overflow-hidden shrink-0">
+      <button
+        type="button"
+        onClick={() => updateItemQuantity(itemKey, item.quantity - 1)}
+        disabled={item.quantity <= 1}
+        className="w-6 h-6 flex items-center justify-center text-[#f26522] hover:bg-zinc-100 dark:hover:bg-zinc-700 active:scale-95 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer select-none"
+        title="পরিমাণ ১ কমান"
+        aria-label="পরিমাণ ১ কমান"
+      >
+        <Minus className="w-3 h-3" />
+      </button>
+      <span className="px-2 h-6 flex items-center justify-center bg-white dark:bg-zinc-900 border-x border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-800 dark:text-zinc-200 min-w-[24px] tabular-nums select-none">
+        {formatSize(String(item.quantity))}
+      </span>
+      <button
+        type="button"
+        onClick={() => updateItemQuantity(itemKey, item.quantity + 1)}
+        disabled={item.quantity >= MAX_ITEM_QUANTITY}
+        className="w-6 h-6 flex items-center justify-center text-[#f26522] hover:bg-zinc-100 dark:hover:bg-zinc-700 active:scale-95 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer select-none"
+        title="পরিমাণ ১ বাড়ান"
+        aria-label="পরিমাণ ১ বাড়ান"
+      >
+        <Plus className="w-3 h-3" />
+      </button>
+    </div>
+  )
 
   return (
-    <Table.Row className="w-full" data-testid="product-row">
-      {/* Square Product Image Card (small padding, soft contrast on both light & dark modes) */}
-      <Table.Cell className="!pl-0 py-4 pr-3 w-[76px] sm:w-[92px] align-middle">
+    <div className="py-3 sm:py-3.5 w-full" data-testid="product-row">
+      {/* Mobile Layout (< md): Exact match to Cart Drawer 3-line card */}
+      <div className="flex items-center gap-3 md:hidden">
         <LocalizedClientLink
           href={`/products/${item.productHandle || ""}`}
-          className={clx(
-            "relative block p-1.5 rounded-xl overflow-hidden bg-stone-100 dark:bg-zinc-800/90",
-            {
-              "w-16 h-16": type === "preview",
-              "w-16 h-16 sm:w-20 sm:h-20": type === "full",
-            }
-          )}
+          className="w-16 h-16 p-1.5 shrink-0 rounded-xl overflow-hidden bg-stone-100 dark:bg-zinc-800/90 flex items-center justify-center relative group"
         >
           {item.thumbnail ? (
             <img
               src={item.thumbnail}
               alt={item.title}
-              className="w-full h-full object-cover rounded-lg"
+              className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-200"
             />
           ) : (
             <div className="w-full h-full rounded-lg flex items-center justify-center bg-amber-50 dark:bg-zinc-900 text-xl">
@@ -51,93 +77,148 @@ const Item = ({ item, type = "full" }: ItemProps) => {
             </div>
           )}
         </LocalizedClientLink>
-      </Table.Cell>
 
-      {/* Title, Variant & Promo Tag (Left side) */}
-      <Table.Cell className="text-left py-4 pr-2 align-middle min-w-0">
-        <Text
-          className="txt-medium-plus text-zinc-900 dark:text-zinc-100 font-medium truncate"
-          data-testid="product-title"
-        >
+        <div className="flex-1 min-w-0 flex flex-col justify-center">
+          {/* Line 1: Title & (Variant) inline + Delete Icon (matching Cart Drawer) */}
+          <div className="flex items-start justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-1 min-w-0 flex-1 pr-1">
+              <h4
+                className="text-xs sm:text-sm font-medium truncate text-zinc-900 dark:text-zinc-100"
+                data-testid="product-title"
+              >
+                <LocalizedClientLink
+                  href={`/products/${item.productHandle || ""}`}
+                  className="hover:text-[#f26522] transition-colors"
+                  title={`${item.title} (${formatSize(item.variantTitle)})`}
+                >
+                  {item.title}
+                </LocalizedClientLink>
+              </h4>
+              {item.variantTitle && (
+                <span
+                  className="shrink-0 text-[11px] text-zinc-500 dark:text-zinc-400"
+                  data-testid="product-variant"
+                >
+                  ({formatSize(item.variantTitle)})
+                </span>
+              )}
+            </div>
+
+            {type === "full" && (
+              <button
+                type="button"
+                onClick={() => deleteItem(itemKey)}
+                className="p-1 -mt-0.5 -mr-1 text-zinc-400 hover:text-red-500 dark:hover:text-red-400 transition-colors cursor-pointer rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 shrink-0"
+                aria-label="কার্ট থেকে মুছে ফেলুন"
+                data-testid="product-delete-button"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Line 2: Compact Stepper [- qty +] (Left) + Price (Right) */}
+          <div className="flex items-center justify-between gap-2 mt-1.5">
+            {type === "full" ? stepperControl : <span />}
+
+            <div className="flex items-baseline gap-1.5 shrink-0 min-h-[20px] tabular-nums whitespace-nowrap">
+              {isItemSkeleton ? (
+                <InlineSkeleton className="h-4 w-16" />
+              ) : (
+                <>
+                  {item.savingsAmount > 0 && item.originalTotal > item.currentTotal && (
+                    <span
+                      className="line-through text-[11px] text-zinc-400 dark:text-zinc-500"
+                      data-testid="product-original-price"
+                    >
+                      {formatPrice(item.originalTotal)}
+                    </span>
+                  )}
+                  <span
+                    className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100"
+                    data-testid="product-price"
+                  >
+                    {item.isFreeItem ? (
+                      <span className="text-emerald-600 dark:text-emerald-400">ফ্রি</span>
+                    ) : (
+                      formatPrice(item.currentTotal)
+                    )}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Line 3: Promo Tag (Left) + Savings (Right) */}
+          <ItemSavingsLine
+            savingsAmount={item.savingsAmount}
+            isFreeItem={item.isFreeItem}
+            itemPromotions={item.itemPromotions}
+            isSkeleton={showSavingsSkeleton}
+          />
+        </div>
+      </div>
+
+      {/* Desktop Layout (>= md): Fixed 4-column grid (Product | Unit Price | Quantity | Total Price) */}
+      <div className="hidden md:grid md:grid-cols-[1fr_96px_124px_132px] lg:grid-cols-[1fr_104px_128px_140px] items-center gap-4 lg:gap-5">
+        {/* Column 1: Image Card + Title, Variant & Promo Tags */}
+        <div className="flex items-center gap-3.5 min-w-0">
           <LocalizedClientLink
             href={`/products/${item.productHandle || ""}`}
-            className="hover:text-[#f26522] transition-colors"
-            title={item.title}
+            className="w-20 h-20 p-1.5 shrink-0 rounded-xl overflow-hidden bg-stone-100 dark:bg-zinc-800/90 flex items-center justify-center group"
           >
-            {item.title}
+            {item.thumbnail ? (
+              <img
+                src={item.thumbnail}
+                alt={item.title}
+                className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-200"
+              />
+            ) : (
+              <div className="w-full h-full rounded-lg flex items-center justify-center bg-amber-50 dark:bg-zinc-900 text-xl">
+                🍯
+              </div>
+            )}
           </LocalizedClientLink>
-        </Text>
-        {item.variantTitle && (
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 truncate" data-testid="product-variant">
-            ভ্যারিয়েন্ট: {formatSize(item.variantTitle)}
-          </p>
-        )}
 
-        {isItemSkeleton && item.itemPromotions.length > 0 ? (
-          <div className="mt-1.5 min-h-[18px]">
-            <InlineSkeleton className="h-4 w-20 rounded-full bg-emerald-100/80 dark:bg-emerald-900/40" />
-          </div>
-        ) : (
-          item.itemPromotions.length > 0 && (
-            <div className="mt-1.5 min-h-[18px]">
-              <PromoTagBadges itemPromotions={item.itemPromotions} />
-            </div>
-          )
-        )}
-      </Table.Cell>
-
-      {/* Quantity Stepper [- qty +] & Delete (same as Cart Drawer, no dropdown list) */}
-      {type === "full" && (
-        <Table.Cell className="py-4 w-[126px] sm:w-[144px] align-middle">
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => deleteItem(itemKey)}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer shrink-0"
-              aria-label="মুছে ফেলুন"
-              data-testid="product-delete-button"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-
-            <div className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 overflow-hidden shrink-0">
-              <button
-                type="button"
-                onClick={() => updateItemQuantity(itemKey, item.quantity - 1)}
-                disabled={item.quantity <= 1}
-                className="w-7 h-7 flex items-center justify-center text-[#f26522] hover:bg-zinc-100 dark:hover:bg-zinc-700 active:scale-95 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer select-none"
-                title="পরিমাণ ১ কমান"
-                aria-label="পরিমাণ ১ কমান"
+          <div className="min-w-0 flex-1 flex flex-col justify-center">
+            <h4 className="text-sm sm:text-base font-medium text-zinc-900 dark:text-zinc-100 truncate">
+              <LocalizedClientLink
+                href={`/products/${item.productHandle || ""}`}
+                className="hover:text-[#f26522] transition-colors"
+                title={item.title}
               >
-                <Minus className="w-3 h-3" />
-              </button>
-              <span className="px-1.5 h-7 flex items-center justify-center bg-white dark:bg-zinc-900 border-x border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-800 dark:text-zinc-200 min-w-[28px] tabular-nums select-none">
-                {formatSize(String(item.quantity))}
-              </span>
-              <button
-                type="button"
-                onClick={() => updateItemQuantity(itemKey, item.quantity + 1)}
-                disabled={item.quantity >= MAX_ITEM_QUANTITY}
-                className="w-7 h-7 flex items-center justify-center text-[#f26522] hover:bg-zinc-100 dark:hover:bg-zinc-700 active:scale-95 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer select-none"
-                title="পরিমাণ ১ বাড়ান"
-                aria-label="পরিমাণ ১ বাড়ান"
-              >
-                <Plus className="w-3 h-3" />
-              </button>
-            </div>
-          </div>
-        </Table.Cell>
-      )}
+                {item.title}
+              </LocalizedClientLink>
+            </h4>
 
-      {/* Unit Price (Fixed width, tabular-nums) */}
-      {type === "full" && (
-        <Table.Cell className="hidden small:table-cell py-4 w-[96px] sm:w-[112px] text-right align-middle tabular-nums whitespace-nowrap">
+            {item.variantTitle && (
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
+                {formatSize(item.variantTitle)}
+              </p>
+            )}
+
+            {isItemSkeleton && item.itemPromotions.length > 0 ? (
+              <div className="mt-1.5 min-h-[18px]">
+                <InlineSkeleton className="h-4 w-20 rounded-full bg-emerald-100/80 dark:bg-emerald-900/40" />
+              </div>
+            ) : (
+              item.itemPromotions.length > 0 && (
+                <div className="mt-1.5 min-h-[18px]">
+                  <PromoTagBadges itemPromotions={item.itemPromotions} />
+                </div>
+              )
+            )}
+          </div>
+        </div>
+
+        {/* Column 2: Single / Unit Price (Centered with breathing room from delete button) */}
+        <div className="text-center tabular-nums whitespace-nowrap">
           {isItemSkeleton ? (
-            <InlineSkeleton className="h-4 w-14 ml-auto" />
+            <InlineSkeleton className="h-4 w-14 mx-auto" />
           ) : (
-            <div className="flex flex-col items-end">
+            <div className="flex flex-col items-center">
               {item.originalUnitPrice > item.unitPrice && (
-                <span className="line-through text-xs text-zinc-400">
+                <span className="line-through text-[11px] text-zinc-400 dark:text-zinc-500">
                   {formatPrice(item.originalUnitPrice)}
                 </span>
               )}
@@ -146,51 +227,67 @@ const Item = ({ item, type = "full" }: ItemProps) => {
               </span>
             </div>
           )}
-        </Table.Cell>
-      )}
+        </div>
 
-      {/* Line Total Price & Right-aligned Savings (Fixed width, tabular-nums) */}
-      <Table.Cell className="!pr-2 py-4 w-[112px] sm:w-[140px] text-right align-middle tabular-nums whitespace-nowrap">
-        {isItemSkeleton ? (
-          <div className="flex flex-col items-end gap-1">
-            <InlineSkeleton className="h-5 w-16" />
-            {(item.isOptimistic || item.savingsAmount > 0 || item.isFreeItem) && (
-              <InlineSkeleton className="h-3.5 w-20 bg-emerald-100/90 dark:bg-emerald-900/50" />
-            )}
+        {/* Column 3: Delete & Compact Stepper */}
+        {type === "full" ? (
+          <div className="flex items-center justify-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => deleteItem(itemKey)}
+              className="p-1 rounded-lg text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer shrink-0"
+              aria-label="মুছে ফেলুন"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+            {stepperControl}
           </div>
         ) : (
-          <div className="flex flex-col items-end">
-            <div className="flex items-baseline justify-end gap-1.5 flex-wrap">
-              {item.savingsAmount > 0 && item.originalTotal > item.currentTotal && (
-                <span className="line-through text-xs text-zinc-400" data-testid="product-original-price">
-                  {formatPrice(item.originalTotal)}
-                </span>
-              )}
-              <span
-                className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100"
-                data-testid="product-price"
-              >
-                {item.isFreeItem ? (
-                  <span className="text-emerald-600 dark:text-emerald-400">ফ্রি</span>
-                ) : (
-                  formatPrice(item.currentTotal)
-                )}
-              </span>
-            </div>
-
-            {(item.savingsAmount > 0 || item.isFreeItem) && (
-              <span className={`mt-1 text-[11px] sm:text-xs font-medium ${savingsTextColor}`}>
-                {item.isFreeItem
-                  ? item.savingsAmount > 0
-                    ? `ফ্রি (সাশ্রয় ${formatPrice(item.savingsAmount)})`
-                    : "ফ্রি উপহার"
-                  : `সাশ্রয় ${formatPrice(item.savingsAmount)}`}
-              </span>
-            )}
+          <div className="text-center text-sm text-zinc-600 dark:text-zinc-400">
+            {formatSize(String(item.quantity))} টি
           </div>
         )}
-      </Table.Cell>
-    </Table.Row>
+
+        {/* Column 4: Total Price & Right-aligned Savings (Fixed width, tabular-nums) */}
+        <div className="text-right tabular-nums whitespace-nowrap">
+          {isItemSkeleton ? (
+            <div className="flex flex-col items-end gap-1">
+              <InlineSkeleton className="h-5 w-16" />
+              {(item.isOptimistic || item.savingsAmount > 0 || item.isFreeItem) && (
+                <InlineSkeleton className="h-3.5 w-20 bg-emerald-100/90 dark:bg-emerald-900/50" />
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-col items-end">
+              <div className="flex items-baseline justify-end gap-1.5">
+                {item.savingsAmount > 0 && item.originalTotal > item.currentTotal && (
+                  <span className="line-through text-xs text-zinc-400 dark:text-zinc-500">
+                    {formatPrice(item.originalTotal)}
+                  </span>
+                )}
+                <span className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100">
+                  {item.isFreeItem ? (
+                    <span className="text-emerald-600 dark:text-emerald-400">ফ্রি</span>
+                  ) : (
+                    formatPrice(item.currentTotal)
+                  )}
+                </span>
+              </div>
+
+              {(item.savingsAmount > 0 || item.isFreeItem) && (
+                <span className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  {item.isFreeItem
+                    ? item.savingsAmount > 0
+                      ? `সাশ্রয় ${formatPrice(item.savingsAmount)}`
+                      : "ফ্রি উপহার"
+                    : `সাশ্রয় ${formatPrice(item.savingsAmount)}`}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   )
 }
 

@@ -278,17 +278,10 @@ export function consolidateCartItems(
       currentTotal = sellingTotal
     }
 
-    const hasFreeAdj = adjustments.some((a) => {
-      const code = String(a?.code || "").toLowerCase()
-      const desc = String(a?.description || "").toLowerCase()
-      return code.includes("free") || desc.includes("free") || code.includes("gift") || desc.includes("gift")
-    })
-
     const isFreeItem =
       !isOptimistic &&
       (currentTotal === 0 ||
         currentUnitPrice === 0 ||
-        hasFreeAdj ||
         Boolean(primary.metadata?.is_free))
 
     if (isFreeItem) {
