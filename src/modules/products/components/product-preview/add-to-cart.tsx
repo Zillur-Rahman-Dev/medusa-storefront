@@ -1,11 +1,11 @@
 "use client"
 
-import { useParams, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { ShoppingCart } from "lucide-react"
 import { useCartItem } from "@lib/hooks/use-cart-item"
+import { useCart } from "@lib/hooks/use-cart"
+import { MAX_ITEM_QUANTITY, resolveCartItemImage } from "@lib/util/cart-helpers"
 import { formatSize } from "@lib/util/money"
-
-const MAX_ITEM_QUANTITY = 20
 
 export default function PreviewAddToCart({
   variantId,
@@ -24,20 +24,16 @@ export default function PreviewAddToCart({
   price?: number
   variantTitle?: string
 }) {
-  const { quantity, setQuantity } = useCartItem(variantId, productHandle)
+  const { quantity } = useCartItem(variantId, productHandle)
+  const { addItem, updateItemQuantity, deleteItem } = useCart()
   const router = useRouter()
-  const params = useParams()
   const countryCode = "bd"
 
-  const resolvedThumbnail =
-    thumbnail ||
-    (productHandle?.includes("sundarban") || productHandle?.includes("kholisha")
-      ? "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167286/c5582ba6-d0c3-43b3-afbf-57ead15f9b54_imgi_138_c9eefb3810ff098b0fc9651e2e21f012.jpg.jpg"
-      : productHandle?.includes("mustard") || productHandle?.includes("sorisha")
-      ? "https://res.cloudinary.com/dqseoiw8p/raw/upload/v1794166098/e9b3e553-c496-419a-a1ca-e817d73045f1_imgi_176_1751782381-whatsapp-image-2025-07-05-at-9.47.28-pm.jpg"
-      : productHandle?.includes("black-seed") || productHandle?.includes("kalijira")
-      ? "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167194/2f318c58-a2a2-48bc-80e6-56ccd4b5a553_imgi_176_1751782381-whatsapp-image-2025-07-05-at-9.47.28-pm.jpg.jpg"
-      : null)
+  const resolvedThumbnail = resolveCartItemImage({
+    thumbnail,
+    handle: productHandle,
+    title: productTitle,
+  })
 
   // 1. Initial Add to Cart
   const handleAddToCart = (e: React.MouseEvent) => {
@@ -49,25 +45,16 @@ export default function PreviewAddToCart({
       return
     }
 
-    setQuantity(1)
-
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("cart:item-added", {
-          detail: {
-            id: `opt_${Date.now()}`,
-            title: productTitle || "খাঁটি প্রাকৃতিক মধু",
-            variant: variantTitle || "৫০০ গ্রাম",
-            price: price || 750,
-            thumbnail: resolvedThumbnail,
-            handle: productHandle,
-            variantId: variantId,
-            quantity: 1,
-            openDropdown: true,
-          },
-        })
-      )
-    }
+    addItem({
+      variantId,
+      quantity: 1,
+      title: productTitle || "খাঁটি প্রাকৃতিক মধু",
+      variantTitle: variantTitle || "৫০০ গ্রাম",
+      price: price || 750,
+      thumbnail: resolvedThumbnail,
+      handle: productHandle,
+      openDrawer: true,
+    })
   }
 
   // 2. Increment Stepper [ + ]
@@ -77,27 +64,7 @@ export default function PreviewAddToCart({
 
     if (!variantId) return
     if (quantity >= MAX_ITEM_QUANTITY) return
-
-    const nextQty = Math.min(MAX_ITEM_QUANTITY, quantity + 1)
-    setQuantity(nextQty)
-
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("cart:item-added", {
-          detail: {
-            id: `opt_${Date.now()}`,
-            title: productTitle || "খাঁটি প্রাকৃতিক মধু",
-            variant: variantTitle || "৫০০ গ্রাম",
-            price: price || 750,
-            thumbnail: resolvedThumbnail,
-            handle: productHandle,
-            variantId: variantId,
-            quantity: 1,
-            openDropdown: false,
-          },
-        })
-      )
-    }
+    updateItemQuantity(variantId, Math.min(MAX_ITEM_QUANTITY, quantity + 1))
   }
 
   // 3. Decrement Stepper [ - ]
@@ -108,33 +75,9 @@ export default function PreviewAddToCart({
     if (!variantId) return
 
     if (quantity > 1) {
-      const nextQty = quantity - 1
-      setQuantity(nextQty)
-
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("cart:item-decremented", {
-            detail: {
-              variantId,
-              handle: productHandle,
-            },
-          })
-        )
-      }
+      updateItemQuantity(variantId, quantity - 1)
     } else {
-      // Revert back to Add to Cart
-      setQuantity(0)
-
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("cart:item-deleted", {
-            detail: {
-              variantId,
-              handle: productHandle,
-            },
-          })
-        )
-      }
+      deleteItem(variantId)
     }
   }
 

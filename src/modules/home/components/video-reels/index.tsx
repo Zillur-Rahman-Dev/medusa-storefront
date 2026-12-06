@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 import { formatPrice } from "@lib/util/money"
 import { HoneyProductItem } from "@modules/products/components/honey-product-card"
+import { useCart } from "@lib/hooks/use-cart"
 
 export type VideoSourceInfo = {
   type: "direct" | "youtube" | "facebook" | "iframe"
@@ -274,6 +275,7 @@ export default function VideoReels({
   const sliderRef = useRef<HTMLDivElement>(null)
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({})
   const wasPlayingBeforeScrollRef = useRef<boolean>(false)
+  const { addItem } = useCart()
 
   // 1. Dynamic Backend Control
   const activeReels = React.useMemo(() => {
@@ -570,23 +572,16 @@ export default function VideoReels({
     if (!prod?.variantId) return
 
     setAddingId(prod.id)
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("cart:item-added", {
-          detail: {
-            id: `opt_${Date.now()}`,
-            title: prod.title,
-            variant: prod.weight || "১ কেজি",
-            price: prod.price,
-            thumbnail: prod.thumbnail,
-            handle: prod.handle,
-            variantId: prod.variantId,
-            quantity: 1,
-            openDrawer: true,
-          },
-        })
-      )
-    }
+    addItem({
+      variantId: prod.variantId,
+      quantity: 1,
+      title: prod.title,
+      variantTitle: prod.weight || "১ কেজি",
+      price: prod.price,
+      thumbnail: prod.thumbnail,
+      handle: prod.handle,
+      openDrawer: true,
+    })
 
     setTimeout(() => {
       setAddingId(null)

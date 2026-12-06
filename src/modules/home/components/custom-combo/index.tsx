@@ -15,7 +15,7 @@ import {
   ChevronRight,
 } from "lucide-react"
 import { formatPrice } from "@lib/util/money"
-import { addComboItemsToCart } from "@lib/util/add-combo-to-cart"
+import { useCart } from "@lib/hooks/use-cart"
 import { toBengaliDigits } from "@lib/util/combo-helpers"
 import { HoneyProductItem } from "@modules/products/components/honey-product-card"
 
@@ -50,6 +50,7 @@ export default function CustomCombo({
   const [selectedJars, setSelectedJars] = useState<HoneyProductItem[]>([])
   const [isAdding, setIsAdding] = useState(false)
   const [isAdded, setIsAdded] = useState(false)
+  const { addItemsBatch } = useCart()
 
   const railRef = useRef<HTMLDivElement>(null)
   const [canScrollLeft, setCanScrollLeft] = useState(false)
@@ -129,11 +130,21 @@ export default function CustomCombo({
     try {
       setIsAdding(true)
 
-      await addComboItemsToCart({
-        items: selectedJars,
-        promoCode,
-        isAutomatic,
-      })
+      await addItemsBatch(
+        selectedJars
+          .filter((it) => Boolean(it.variantId))
+          .map((it) => ({
+            variantId: it.variantId,
+            quantity: 1,
+            title: it.title,
+            variantTitle: it.weight || "১ কেজি",
+            price: it.price,
+            originalPrice: it.regularPrice,
+            thumbnail: it.thumbnail,
+            handle: it.handle,
+          })),
+        { promoCode, isAutomatic, openDrawer: true }
+      )
 
       setIsAdded(true)
       setTimeout(() => {

@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
 
 import { applyPromotions } from "@lib/data/cart"
+import { useQueryClient } from "@tanstack/react-query"
+import { CART_QUERY_KEY } from "@lib/context/cart-context"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
 import Trash from "@modules/common/icons/trash"
@@ -18,6 +20,7 @@ type DiscountCodeProps = {
 
 const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [isPending, startTransition] = useTransition()
   const [isOpen, setIsOpen] = useState(false)
   const [errorMessage, setErrorMessage] = useState("")
@@ -132,6 +135,9 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
       } else {
         const updatedPromos = res?.cart?.promotions ?? validPromotions
         const updatedDiscountTotal = res?.cart?.discount_total ?? 0
+        if (res?.cart) {
+          queryClient.setQueryData(CART_QUERY_KEY, res.cart)
+        }
 
         // 1. Instantly broadcast calculated discount & totals to CheckoutSummary
         window.dispatchEvent(
@@ -193,6 +199,9 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
       } else {
         const updatedPromos = res?.cart?.promotions || []
         const updatedDiscountTotal = res?.cart?.discount_total ?? 0
+        if (res?.cart) {
+          queryClient.setQueryData(CART_QUERY_KEY, res.cart)
+        }
 
         // 1. Instantly broadcast calculated discount & totals to CheckoutSummary
         window.dispatchEvent(

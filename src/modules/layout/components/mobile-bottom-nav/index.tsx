@@ -2,44 +2,13 @@
 
 import { Home, ShoppingBag, Search, User } from "lucide-react"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import React, { useEffect, useState } from "react"
+import React from "react"
+import { useCart } from "@lib/hooks/use-cart"
+import { formatSize } from "@lib/util/money"
 
 export default function MobileBottomNav() {
-  const [cartCount, setCartCount] = useState(0)
-
-  useEffect(() => {
-    const updateCountFromStorage = () => {
-      try {
-        const stored = localStorage.getItem("purehoney_cart_v2")
-        if (stored) {
-          const parsed = JSON.parse(stored)
-          if (Array.isArray(parsed.items)) {
-            const sum = parsed.items.reduce((acc: number, item: any) => acc + (item.quantity || 0), 0)
-            setCartCount(sum)
-            return
-          }
-        }
-      } catch (e) {}
-    }
-
-    updateCountFromStorage()
-
-    const handleStorageChange = () => {
-      updateCountFromStorage()
-    }
-
-    window.addEventListener("cart:item-added", handleStorageChange)
-    window.addEventListener("cart:sync-state", handleStorageChange)
-    window.addEventListener("cart:item-deleted", handleStorageChange)
-    window.addEventListener("cart:quantity-updated", handleStorageChange)
-
-    return () => {
-      window.removeEventListener("cart:item-added", handleStorageChange)
-      window.removeEventListener("cart:sync-state", handleStorageChange)
-      window.removeEventListener("cart:item-deleted", handleStorageChange)
-      window.removeEventListener("cart:quantity-updated", handleStorageChange)
-    }
-  }, [])
+  const { summary, openDrawer } = useCart()
+  const cartCount = summary.totalItems
 
   const handleSearchClick = (e: React.MouseEvent) => {
     e.preventDefault()
@@ -50,13 +19,11 @@ export default function MobileBottomNav() {
 
   const handleCartClick = (e: React.MouseEvent) => {
     e.preventDefault()
-    if (typeof window !== "undefined") {
-      if (window.location.pathname.includes("/checkout")) {
-        window.location.href = "/bd/checkout"
-        return
-      }
-      window.dispatchEvent(new CustomEvent("cart:open-drawer"))
+    if (typeof window !== "undefined" && window.location.pathname.includes("/checkout")) {
+      window.location.href = "/bd/checkout"
+      return
     }
+    openDrawer()
   }
 
   return (
@@ -81,7 +48,7 @@ export default function MobileBottomNav() {
             <ShoppingBag className="w-5 h-5 stroke-[2.2]" />
             {cartCount > 0 && (
               <span className="absolute -top-1.5 -right-2 bg-zinc-900 dark:bg-black text-white font-black text-[9px] min-w-4 h-4 px-1 rounded-full flex items-center justify-center shadow-md border border-white/20">
-                {cartCount}
+                {formatSize(String(cartCount))}
               </span>
             )}
           </div>

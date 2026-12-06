@@ -37,26 +37,10 @@ export async function middleware(request: NextRequest) {
       // 2-character foreign country code (e.g. /us, /dk): replace with /bd
       const remaining = segments.slice(1).join("/")
       url.pathname = `/bd${remaining ? `/${remaining}` : ""}`
-    } else if (firstSegment === "cart") {
-      // Remove /cart: directly redirect to checkout
-      url.pathname = "/bd/checkout"
     } else {
-      // Direct route without country code (e.g. /checkout, /store, /products): prepend /bd
+      // Direct route without country code (e.g. /checkout, /cart, /store, /products): prepend /bd
       url.pathname = `/bd/${segments.join("/")}`
     }
-    const response = NextResponse.redirect(url, 307)
-    if (!cacheIdCookie) {
-      response.cookies.set("_medusa_cache_id", cacheId, {
-        maxAge: 60 * 60 * 24,
-      })
-    }
-    return response
-  }
-
-  // If firstSegment is "bd", check if second segment is "cart"
-  if (segments[1]?.toLowerCase() === "cart") {
-    const url = request.nextUrl.clone()
-    url.pathname = "/bd/checkout"
     const response = NextResponse.redirect(url, 307)
     if (!cacheIdCookie) {
       response.cookies.set("_medusa_cache_id", cacheId, {

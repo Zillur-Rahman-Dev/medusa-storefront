@@ -7,6 +7,8 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import { ShoppingCart } from "lucide-react"
 import { formatPrice, formatSize } from "@lib/util/money"
 import { useCartItem } from "@lib/hooks/use-cart-item"
+import { useCart } from "@lib/hooks/use-cart"
+import { resolveCartItemImage } from "@lib/util/cart-helpers"
 
 const MAX_ITEM_QUANTITY = 20
 
@@ -35,22 +37,18 @@ type HoneyProductCardProps = {
 export default function HoneyProductCard({
   product,
 }: HoneyProductCardProps) {
-  const { quantity, setQuantity } = useCartItem(product.variantId, product.handle)
+  const { quantity } = useCartItem(product.variantId, product.handle)
+  const { addItem, updateItemQuantity, deleteItem } = useCart()
   const router = useRouter()
   const params = useParams()
   const countryCode = (params?.countryCode as string) || "bd"
 
-
-  const resolvedThumbnail =
-    product.thumbnail ||
-    (product.images && product.images.length > 0 ? product.images[0]?.url : null) ||
-    (product.handle?.includes("sundarban") || product.handle?.includes("kholisha")
-      ? "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167286/c5582ba6-d0c3-43b3-afbf-57ead15f9b54_imgi_138_c9eefb3810ff098b0fc9651e2e21f012.jpg.jpg"
-      : product.handle?.includes("mustard") || product.handle?.includes("sorisha")
-      ? "https://res.cloudinary.com/dqseoiw8p/raw/upload/v1794166098/e9b3e553-c496-419a-a1ca-e817d73045f1_imgi_176_1751782381-whatsapp-image-2025-07-05-at-9.47.28-pm.jpg"
-      : product.handle?.includes("black-seed") || product.handle?.includes("kalijira")
-      ? "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167194/2f318c58-a2a2-48bc-80e6-56ccd4b5a553_imgi_176_1751782381-whatsapp-image-2025-07-05-at-9.47.28-pm.jpg.jpg"
-      : null)
+  const resolvedThumbnail = resolveCartItemImage({
+    thumbnail: product.thumbnail,
+    images: product.images,
+    handle: product.handle,
+    title: product.title,
+  })
 
   // 1. Initial Add to Cart (turns into Stepper [ - ] [ 1 ] [ + ])
   const handleAddToCart = (e: React.MouseEvent) => {
@@ -59,25 +57,17 @@ export default function HoneyProductCard({
 
     if (!product.variantId) return
 
-    setQuantity(1)
-
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("cart:item-added", {
-          detail: {
-            id: `opt_${Date.now()}`,
-            title: product.title,
-            variant: product.weight || "১ কেজি",
-            price: product.price,
-            thumbnail: resolvedThumbnail,
-            handle: product.handle,
-            variantId: product.variantId,
-            quantity: 1,
-            openDropdown: true,
-          },
-        })
-      )
-    }
+    addItem({
+      variantId: product.variantId,
+      quantity: 1,
+      title: product.title,
+      variantTitle: product.weight || "১ কেজি",
+      price: product.price,
+      originalPrice: product.regularPrice,
+      thumbnail: resolvedThumbnail,
+      handle: product.handle,
+      openDrawer: true,
+    })
   }
 
   // 2. Increment Stepper [ + ]
@@ -87,27 +77,7 @@ export default function HoneyProductCard({
 
     if (!product.variantId) return
     if (quantity >= MAX_ITEM_QUANTITY) return
-
-    const nextQty = Math.min(MAX_ITEM_QUANTITY, quantity + 1)
-    setQuantity(nextQty)
-
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("cart:item-added", {
-          detail: {
-            id: `opt_${Date.now()}`,
-            title: product.title,
-            variant: product.weight || "১ কেজি",
-            price: product.price,
-            thumbnail: resolvedThumbnail,
-            handle: product.handle,
-            variantId: product.variantId,
-            quantity: 1,
-            openDropdown: false,
-          },
-        })
-      )
-    }
+    updateItemQuantity(product.variantId, Math.min(MAX_ITEM_QUANTITY, quantity + 1))
   }
 
   // 3. Decrement Stepper [ - ]
@@ -118,33 +88,9 @@ export default function HoneyProductCard({
     if (!product.variantId) return
 
     if (quantity > 1) {
-      const nextQty = quantity - 1
-      setQuantity(nextQty)
-
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("cart:item-decremented", {
-            detail: {
-              variantId: product.variantId,
-              handle: product.handle,
-            },
-          })
-        )
-      }
+      updateItemQuantity(product.variantId, quantity - 1)
     } else {
-      // Quantity hits 0: reverts back to [ কার্টে যোগ করুন ]
-      setQuantity(0)
-
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("cart:item-deleted", {
-            detail: {
-              variantId: product.variantId,
-              handle: product.handle,
-            },
-          })
-        )
-      }
+      deleteItem(product.variantId)
     }
   }
 

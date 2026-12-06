@@ -1,136 +1,137 @@
 "use client"
 
+import React, { useMemo } from "react"
 import { Table, Text, clx } from "@medusajs/ui"
-import { updateLineItem } from "@lib/data/cart"
-import { HttpTypes } from "@medusajs/types"
+import { Minus, Plus, Trash2 } from "lucide-react"
 import CartItemSelect from "@modules/cart/components/cart-item-select"
-import ErrorMessage from "@modules/checkout/components/error-message"
-import DeleteButton from "@modules/common/components/delete-button"
-import LineItemOptions from "@modules/common/components/line-item-options"
-import LineItemPrice from "@modules/common/components/line-item-price"
-import LineItemUnitPrice from "@modules/common/components/line-item-unit-price"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import Spinner from "@modules/common/icons/spinner"
-import Thumbnail from "@modules/products/components/thumbnail"
-import { useState, useMemo } from "react"
-import { formatSize } from "@lib/util/money"
+import { useCart } from "@lib/hooks/use-cart"
+import { ConsolidatedCartItem, MAX_ITEM_QUANTITY } from "@lib/util/cart-helpers"
+import { formatPrice, formatSize } from "@lib/util/money"
+import { InlineSkeleton, ItemSavingsLine } from "@modules/cart/components/shared"
 
 type ItemProps = {
-  item: HttpTypes.StoreCartLineItem
+  item: ConsolidatedCartItem
   type?: "full" | "preview"
-  currencyCode: string
-  onDelete?: (id: string) => void
-  onUpdateQuantity?: (id: string, quantity: number) => Promise<void>
 }
 
-const Item = ({
-  item,
-  type = "full",
-  currencyCode,
-  onDelete,
-  onUpdateQuantity,
-}: ItemProps) => {
-  const [updating, setUpdating] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+const Item = ({ item, type = "full" }: ItemProps) => {
+  const {
+    skeletonVariantIds,
+    dimmedVariantIds,
+    updateItemQuantity,
+    deleteItem,
+  } = useCart()
 
-  const changeQuantity = async (quantity: number) => {
-    setError(null)
+  const itemKey = item.variantId || item.id
+  const isItemSkeleton = item.isOptimistic || skeletonVariantIds.has(itemKey)
+  const isItemDimmed = !isItemSkeleton && dimmedVariantIds.has(itemKey)
 
-    if (onUpdateQuantity) {
-      setUpdating(true)
-      try {
-        await onUpdateQuantity(item.id, quantity)
-      } catch (err: any) {
-        setError(err?.message || "কোয়ান্টিটি পরিবর্তন করতে সমস্যা হয়েছে")
-      } finally {
-        setUpdating(false)
-      }
-      return
-    }
-
-    setUpdating(true)
-    await updateLineItem({
-      lineId: item.id,
-      quantity,
-    })
-      .catch((err) => {
-        setError(err.message)
-      })
-      .finally(() => {
-        setUpdating(false)
-      })
-  }
-
-  // Compact & Smart Quantity Options (At most ~13 options, never creates an 80-item dropdown covering the screen!)
   const quantityOptions = useMemo(() => {
     const optionsSet = new Set<number>()
-    // Standard base 1 to 10
     for (let i = 1; i <= 10; i++) {
       optionsSet.add(i)
     }
-    // If quantity is above 10, include current and neighboring values
     if (item.quantity > 10) {
-      if (item.quantity - 1 > 10) optionsSet.add(item.quantity - 1)
-      optionsSet.add(item.quantity)
-      optionsSet.add(item.quantity + 1)
+      for (let i = 11; i <= Math.min(MAX_ITEM_QUANTITY, item.quantity + 2); i++) {
+        optionsSet.add(i)
+      }
     }
     return Array.from(optionsSet).sort((a, b) => a - b)
   }, [item.quantity])
 
   return (
     <Table.Row className="w-full" data-testid="product-row">
-      <Table.Cell className="!pl-0 p-4 w-24">
+      {/* Square Product Image */}
+      <Table.Cell className="!pl-0 py-4 pr-3 w-20 sm:w-24">
         <LocalizedClientLink
-          href={`/products/${item.product_handle}`}
-          className={clx("flex", {
-            "w-16": type === "preview",
-            "small:w-24 w-12": type === "full",
-          })}
+          href={`/products/${item.productHandle || ""}`}
+          className={clx(
+            "relative block rounded-xl overflow-hidden border border-zinc-200/80 dark:border-zinc-700 bg-white dark:bg-zinc-800",
+            {
+              "w-16 h-16": type === "preview",
+              "w-16 h-16 sm:w-20 sm:h-20": type === "full",
+            }
+          )}
         >
-          <Thumbnail
-            thumbnail={item.thumbnail}
-            images={item.variant?.product?.images}
-            productHandle={item.product_handle}
-            size="square"
-          />
+          {item.thumbnail ? (
+            <img
+              src={item.thumbnail}
+              alt={item.title}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center bg-amber-50 dark:bg-zinc-800 text-xl">
+              🍯
+            </div>
+          )}
+          {item.isFreeItem && (
+            <span className="absolute top-0 right-0 bg-emerald-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-bl-md leading-none">
+              ফ্রি
+            </span>
+          )}
         </LocalizedClientLink>
       </Table.Cell>
 
-      <Table.Cell className="text-left">
+      {/* Title, Variant & 3rd-Line Savings + Promo Tag */}
+      <Table.Cell className="text-left py-4">
         <Text
-          className="txt-medium-plus text-ui-fg-base"
+          className="txt-medium-plus text-zinc-900 dark:text-zinc-100 font-medium"
           data-testid="product-title"
         >
-          {item.product_title}
+          <LocalizedClientLink
+            href={`/products/${item.productHandle || ""}`}
+            className="hover:text-[#f26522] transition-colors"
+          >
+            {item.title}
+          </LocalizedClientLink>
         </Text>
-        <LineItemOptions variant={item.variant} data-testid="product-variant" />
+        {item.variantTitle && (
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5" data-testid="product-variant">
+            ভ্যারিয়েন্ট: {formatSize(item.variantTitle)}
+          </p>
+        )}
+
+        <ItemSavingsLine
+          savingsAmount={item.savingsAmount}
+          isFreeItem={item.isFreeItem}
+          itemPromotions={item.itemPromotions}
+          isSkeleton={isItemSkeleton}
+          isDimmed={isItemDimmed}
+        />
       </Table.Cell>
 
+      {/* Quantity & Delete */}
       {type === "full" && (
-        <Table.Cell>
+        <Table.Cell className="py-4">
           <div className="flex items-center gap-2">
-            <DeleteButton
-              id={item.id}
-              onDelete={onDelete}
+            <button
+              type="button"
+              onClick={() => deleteItem(itemKey)}
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+              aria-label="মুছে ফেলুন"
               data-testid="product-delete-button"
-            />
-            {/* Hybrid Smart Quantity Controller: Companion [-] and [+] with Select Dropdown */}
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => changeQuantity(item.quantity - 1)}
-                disabled={item.quantity <= 1 || updating}
-                className="w-7 h-8 flex items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700 disabled:opacity-30 disabled:pointer-events-none transition-colors font-bold text-sm cursor-pointer select-none"
+                onClick={() => updateItemQuantity(itemKey, item.quantity - 1)}
+                disabled={item.quantity <= 1}
+                className="w-7 h-8 flex items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-[#f26522] hover:bg-zinc-100 dark:hover:bg-zinc-700 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
                 title="পরিমাণ ১ কমান"
                 aria-label="পরিমাণ ১ কমান"
               >
-                -
+                <Minus className="w-3.5 h-3.5" />
               </button>
               <CartItemSelect
                 value={item.quantity}
-                disabled={updating}
-                onChange={(value) => changeQuantity(parseInt(value.target.value))}
-                className="w-14 h-10 p-4"
+                onChange={(value) =>
+                  updateItemQuantity(itemKey, parseInt(value.target.value, 10))
+                }
+                className="w-14 h-9 p-2"
                 data-testid="product-select-button"
               >
                 {quantityOptions.map((qty) => (
@@ -141,55 +142,70 @@ const Item = ({
               </CartItemSelect>
               <button
                 type="button"
-                onClick={() => changeQuantity(item.quantity + 1)}
-                disabled={updating}
-                className="w-7 h-8 flex items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700 disabled:opacity-30 disabled:pointer-events-none transition-colors font-bold text-sm cursor-pointer select-none"
+                onClick={() => updateItemQuantity(itemKey, item.quantity + 1)}
+                disabled={item.quantity >= MAX_ITEM_QUANTITY}
+                className="w-7 h-8 flex items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-[#f26522] hover:bg-zinc-100 dark:hover:bg-zinc-700 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
                 title="পরিমাণ ১ বাড়ান"
                 aria-label="পরিমাণ ১ বাড়ান"
               >
-                +
+                <Plus className="w-3.5 h-3.5" />
               </button>
             </div>
-            {updating && (
-              <Spinner className="animate-spin text-amber-600 w-4 h-4 shrink-0" />
-            )}
           </div>
-          <ErrorMessage error={error} data-testid="product-error-message" />
         </Table.Cell>
       )}
 
+      {/* Unit Price */}
       {type === "full" && (
-        <Table.Cell className="hidden small:table-cell">
-          <LineItemUnitPrice
-            item={item}
-            style="tight"
-            currencyCode={currencyCode}
-          />
+        <Table.Cell className="hidden small:table-cell py-4">
+          {isItemSkeleton ? (
+            <InlineSkeleton className="h-4 w-14" />
+          ) : (
+            <div
+              className={`flex flex-col transition-opacity duration-150 ${
+                isItemDimmed ? "opacity-50" : "opacity-100"
+              }`}
+            >
+              {item.originalUnitPrice > item.unitPrice && (
+                <span className="line-through text-xs text-zinc-400">
+                  {formatPrice(item.originalUnitPrice)}
+                </span>
+              )}
+              <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
+                {item.isFreeItem ? "ফ্রি" : formatPrice(item.unitPrice)}
+              </span>
+            </div>
+          )}
         </Table.Cell>
       )}
 
-      <Table.Cell className="!pr-0">
-        <span
-          className={clx("!pr-0", {
-            "flex flex-col items-end h-full justify-center": type === "preview",
-          })}
-        >
-          {type === "preview" && (
-            <span className="flex gap-x-1 ">
-              <Text className="text-ui-fg-muted">{formatSize(String(item.quantity))}x </Text>
-              <LineItemUnitPrice
-                item={item}
-                style="tight"
-                currencyCode={currencyCode}
-              />
+      {/* Line Total Price */}
+      <Table.Cell className="!pr-0 py-4 text-right">
+        {isItemSkeleton ? (
+          <InlineSkeleton className="h-5 w-16 ml-auto" />
+        ) : (
+          <div
+            className={`flex flex-col items-end transition-opacity duration-150 ${
+              isItemDimmed ? "opacity-50" : "opacity-100"
+            }`}
+          >
+            {item.savingsAmount > 0 && item.originalTotal > item.currentTotal && (
+              <span className="line-through text-xs text-zinc-400" data-testid="product-original-price">
+                {formatPrice(item.originalTotal)}
+              </span>
+            )}
+            <span
+              className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100"
+              data-testid="product-price"
+            >
+              {item.isFreeItem ? (
+                <span className="text-emerald-600 dark:text-emerald-400">ফ্রি</span>
+              ) : (
+                formatPrice(item.currentTotal)
+              )}
             </span>
-          )}
-          <LineItemPrice
-            item={item}
-            style="tight"
-            currencyCode={currencyCode}
-          />
-        </span>
+          </div>
+        )}
       </Table.Cell>
     </Table.Row>
   )

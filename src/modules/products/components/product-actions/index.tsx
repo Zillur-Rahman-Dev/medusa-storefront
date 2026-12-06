@@ -1,6 +1,5 @@
 "use client"
 
-import { addToCart } from "@lib/data/cart"
 import { useIntersection } from "@lib/hooks/use-in-view"
 import { HttpTypes } from "@medusajs/types"
 import Divider from "@modules/common/components/divider"
@@ -14,6 +13,7 @@ import { useRouter } from "next/navigation"
 import { t } from "@lib/locales"
 import { ShoppingBag, Truck, PhoneCall, ShieldCheck, RefreshCw, Star, CheckCircle, Loader2, Package, MessageCircle, ShoppingCart } from "lucide-react"
 import { useCartItem } from "@lib/hooks/use-cart-item"
+import { useCart } from "@lib/hooks/use-cart"
 import { formatSize } from "@lib/util/money"
 
 type ProductActionsProps = {
@@ -92,7 +92,8 @@ export default function ProductActions({
     })
   }, [product.variants, options])
 
-  const { quantity, setQuantity } = useCartItem(selectedVariant?.id, product.handle)
+  const { quantity } = useCartItem(selectedVariant?.id, product.handle)
+  const { addItem, updateItemQuantity, deleteItem, flushSync } = useCart()
 
   // update the options when a variant is selected
   const setOptionValue = (optionId: string, value: string) => {
@@ -154,81 +155,32 @@ export default function ProductActions({
   const handleAddToCart = () => {
     if (!selectedVariant?.id || isOrdering) return null
 
-    setQuantity(1)
-
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("cart:item-added", {
-          detail: {
-            id: `opt_${Date.now()}`,
-            title: product.title,
-            variant: selectedVariant.title,
-            price: rawPrice,
-            thumbnail: product.thumbnail || product.images?.[0]?.url,
-            handle: product.handle,
-            variantId: selectedVariant.id,
-            quantity: 1,
-            openDropdown: true,
-          },
-        })
-      )
-    }
+    addItem({
+      variantId: selectedVariant.id,
+      quantity: 1,
+      title: product.title,
+      variantTitle: selectedVariant.title || undefined,
+      price: rawPrice,
+      thumbnail: product.thumbnail || product.images?.[0]?.url,
+      handle: product.handle,
+      openDrawer: true,
+    })
   }
 
   // 2. Increment Stepper [ + ]
   const handleIncrement = () => {
     if (!selectedVariant?.id || isOrdering) return null
     if (quantity >= MAX_ITEM_QUANTITY) return null
-    const nextQty = Math.min(MAX_ITEM_QUANTITY, quantity + 1)
-    setQuantity(nextQty)
-
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("cart:item-added", {
-          detail: {
-            id: `opt_${Date.now()}`,
-            title: product.title,
-            variant: selectedVariant.title,
-            price: rawPrice,
-            thumbnail: product.thumbnail || product.images?.[0]?.url,
-            handle: product.handle,
-            variantId: selectedVariant.id,
-            quantity: 1,
-            openDropdown: false,
-          },
-        })
-      )
-    }
+    updateItemQuantity(selectedVariant.id, Math.min(MAX_ITEM_QUANTITY, quantity + 1))
   }
 
   // 3. Decrement Stepper [ - ]
   const handleDecrement = () => {
     if (!selectedVariant?.id || isOrdering) return null
     if (quantity > 1) {
-      const nextQty = quantity - 1
-      setQuantity(nextQty)
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("cart:item-decremented", {
-            detail: {
-              variantId: selectedVariant.id,
-              handle: product.handle,
-            },
-          })
-        )
-      }
+      updateItemQuantity(selectedVariant.id, quantity - 1)
     } else {
-      setQuantity(0)
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("cart:item-deleted", {
-            detail: {
-              variantId: selectedVariant.id,
-              handle: product.handle,
-            },
-          })
-        )
-      }
+      deleteItem(selectedVariant.id)
     }
   }
 
@@ -237,33 +189,23 @@ export default function ProductActions({
     if (!selectedVariant?.id || isOrdering) return
     setIsOrdering(true)
 
-    // Item not yet in cart: Optimistically update local quantity & context in 0ms
+    // Item not yet in cart: Optimistically update TanStack Query cache in 0ms
     if (quantity === 0) {
-      setQuantity(1)
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("cart:item-added", {
-            detail: {
-              id: `opt_${Date.now()}`,
-              title: product.title,
-              variant: selectedVariant.title,
-              price: rawPrice,
-              thumbnail: product.thumbnail || product.images?.[0]?.url,
-              handle: product.handle,
-              variantId: selectedVariant.id,
-              quantity: 1,
-              openDropdown: false,
-            },
-          })
-        )
-      }
+      addItem({
+        variantId: selectedVariant.id,
+        quantity: 1,
+        title: product.title,
+        variantTitle: selectedVariant.title || undefined,
+        price: rawPrice,
+        thumbnail: product.thumbnail || product.images?.[0]?.url,
+        handle: product.handle,
+        openDrawer: false,
+      })
     }
 
     // Flush and await full cart sync so ALL items in cart are 100% saved in Medusa before navigating
     try {
-      if (typeof window !== "undefined" && typeof (window as any).__FLUSH_CART_SYNC__ === "function") {
-        await (window as any).__FLUSH_CART_SYNC__()
-      }
+      await flushSync()
     } catch (err) {
       console.warn("Direct checkout flush error:", err)
     }

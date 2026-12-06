@@ -3,7 +3,7 @@
 import React, { useState } from "react"
 import { Gift, CheckCircle2, ShoppingCart, Loader2, Plus, Sparkles } from "lucide-react"
 import { formatPrice } from "@lib/util/money"
-import { addComboItemsToCart } from "@lib/util/add-combo-to-cart"
+import { useCart } from "@lib/hooks/use-cart"
 import { HoneyProductItem } from "@modules/products/components/honey-product-card"
 
 type BundleComboProps = {
@@ -41,6 +41,7 @@ export default function BundleCombo({
 }: BundleComboProps) {
   const [isAdding, setIsAdding] = useState(false)
   const [isAdded, setIsAdded] = useState(false)
+  const { addItemsBatch } = useCart()
 
   if (!products || products.length === 0) return null
 
@@ -62,11 +63,21 @@ export default function BundleCombo({
     try {
       setIsAdding(true)
 
-      await addComboItemsToCart({
-        items,
-        promoCode,
-        isAutomatic,
-      })
+      await addItemsBatch(
+        items
+          .filter((it) => Boolean(it.variantId))
+          .map((it) => ({
+            variantId: it.variantId,
+            quantity: 1,
+            title: it.title,
+            variantTitle: it.weight || "১ কেজি",
+            price: it.price,
+            originalPrice: it.regularPrice,
+            thumbnail: it.thumbnail,
+            handle: it.handle,
+          })),
+        { promoCode, isAutomatic, openDrawer: true }
+      )
 
       setIsAdded(true)
       setTimeout(() => setIsAdded(false), 3000)

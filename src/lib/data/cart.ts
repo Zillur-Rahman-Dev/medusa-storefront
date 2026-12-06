@@ -32,6 +32,9 @@ const safeRevalidateTag = (tag?: string) => {
   }
 }
 
+const CART_FIELDS =
+  "*items, *region, *items.product, *items.product.images, *items.variant, *items.thumbnail, *items.metadata, +items.total, +items.original_total, +items.discount_total, +items.compare_at_unit_price, +discount_total, +subtotal, +total, +item_total, *promotions, +promotions.*, *promotions.application_method, +shipping_methods.name, *items.variant.product.title, *items.variant.product.handle, *items.variant.product.thumbnail, *items.variant.product.images, *items.adjustments, *payment_collection, *payment_collection.payment_sessions, *shipping_methods"
+
 /**
  * Retrieves a cart by its ID. If no ID is provided, it will use the cart ID from the cookies.
  * @param cartId - optional - The ID of the cart to retrieve.
@@ -39,9 +42,7 @@ const safeRevalidateTag = (tag?: string) => {
  */
 export async function retrieveCart(cartId?: string, fields?: string) {
   const id = cartId || (await getCartId())
-  fields =
-    fields ||
-    "*items, *region, *items.product, *items.product.images, *items.variant, *items.thumbnail, *items.metadata, +items.total, +items.original_total, +discount_total, *promotions, +promotions.*, *promotions.application_method, +shipping_methods.name, *items.variant.product.title, *items.variant.product.handle, *items.variant.product.thumbnail, *items.variant.product.images, *items.adjustments, *payment_collection, *payment_collection.payment_sessions, *shipping_methods"
+  fields = fields || CART_FIELDS
 
   if (!id) {
     return null
@@ -644,8 +645,8 @@ export async function batchSyncCart(payload: BatchSyncPayload) {
       finalCart &&
       Array.isArray(finalCart.items) &&
       finalCart.items.length === 0 &&
-      payload.deletions &&
-      payload.deletions.length > 0
+      ((payload.deletions && payload.deletions.length > 0) ||
+        (payload.desiredItems && payload.desiredItems.length === 0))
     ) {
       await removeCartId()
       isCartEmpty = true
@@ -663,6 +664,7 @@ export async function batchSyncCart(payload: BatchSyncPayload) {
     return {
       success: true,
       cartId: cart.id,
+      cart: isCartEmpty ? null : finalCart || null,
       items: finalCart?.items || cart.items || [],
       cartDeleted: isCartEmpty,
       discount_total: finalCart?.discount_total ?? 0,
@@ -768,7 +770,7 @@ export async function applyPromotions(codes: string[]) {
     return sdk.store.cart.update(
       cartId,
       { promo_codes: testCodes },
-      { fields: "+promotions.*,*promotions.application_method,+discount_total,+subtotal,+total,*items.adjustments" },
+      { fields: CART_FIELDS },
       headers
     )
   }
@@ -820,17 +822,13 @@ export async function applyPromotions(codes: string[]) {
     const fulfillmentCacheTag = await getCacheTag("fulfillment")
     safeRevalidateTag(fulfillmentCacheTag)
 
+    const fullCart = updated?.cart?.items
+      ? updated.cart
+      : await retrieveCart(cartId)
+
     return {
       success: true,
-      cart: updated?.cart
-        ? {
-            id: updated.cart.id,
-            promotions: updated.cart.promotions || [],
-            discount_total: updated.cart.discount_total ?? 0,
-            subtotal: updated.cart.subtotal ?? 0,
-            total: updated.cart.total ?? 0,
-          }
-        : undefined,
+      cart: fullCart || updated?.cart || null,
     }
   }
 

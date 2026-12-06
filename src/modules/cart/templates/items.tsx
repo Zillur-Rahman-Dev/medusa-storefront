@@ -1,26 +1,20 @@
-import repeat from "@lib/util/repeat"
-import { HttpTypes } from "@medusajs/types"
-import { Heading, Table } from "@medusajs/ui"
+"use client"
 
+import { Heading, Table } from "@medusajs/ui"
+import { ConsolidatedCartItem } from "@lib/util/cart-helpers"
 import Item from "@modules/cart/components/item"
-import SkeletonLineItem from "@modules/skeletons/components/skeleton-line-item"
 
 type ItemsTemplateProps = {
-  cart?: HttpTypes.StoreCart
-  onDelete?: (id: string) => void
-  onUpdateQuantity?: (id: string, quantity: number) => Promise<void>
+  items: ConsolidatedCartItem[]
 }
 
-const ItemsTemplate = ({
-  cart,
-  onDelete,
-  onUpdateQuantity,
-}: ItemsTemplateProps) => {
-  const items = cart?.items
+const ItemsTemplate = ({ items }: ItemsTemplateProps) => {
   return (
     <div>
       <div className="pb-3 flex items-center">
-        <Heading className="text-[2rem] leading-[2.75rem]">শপিং কার্ট</Heading>
+        <Heading className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100">
+          শপিং কার্ট
+        </Heading>
       </div>
       <Table>
         <Table.Header className="border-t-0">
@@ -37,25 +31,9 @@ const ItemsTemplate = ({
           </Table.Row>
         </Table.Header>
         <Table.Body>
-          {items
-            ? items
-                .sort((a, b) => {
-                  return (a.created_at ?? "") > (b.created_at ?? "") ? -1 : 1
-                })
-                .map((item) => {
-                  return (
-                    <Item
-                      key={item.id}
-                      item={item}
-                      currencyCode={cart?.currency_code}
-                      onDelete={onDelete}
-                      onUpdateQuantity={onUpdateQuantity}
-                    />
-                  )
-                })
-            : repeat(5).map((i) => {
-                return <SkeletonLineItem key={i} />
-              })}
+          {items.map((item) => (
+            <Item key={item.variantId || item.id} item={item} />
+          ))}
         </Table.Body>
       </Table>
     </div>

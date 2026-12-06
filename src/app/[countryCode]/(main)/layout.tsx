@@ -36,20 +36,8 @@ export default async function PageLayout(props: {
     shippingOptions = shipping_options
   }
 
-  // Pre-calculate server-side cart item quantities for instant 0ms SSR rendering (eliminates hydration flash)
-  const initialCartItems: Record<string, number> = {}
-  cart?.items?.forEach((item) => {
-    if (item.variant_id) {
-      initialCartItems[item.variant_id] =
-        (initialCartItems[item.variant_id] || 0) + item.quantity
-    } else if (item.product_handle) {
-      initialCartItems[item.product_handle] =
-        (initialCartItems[item.product_handle] || 0) + item.quantity
-    }
-  })
-
   return (
-    <CartProvider initialItems={initialCartItems}>
+    <CartProvider initialCart={cart} shippingOptions={shippingOptions}>
       <div className="min-h-screen flex flex-col bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 transition-colors duration-300 pb-16 md:pb-0">
         <Nav />
         {customer && cart && (

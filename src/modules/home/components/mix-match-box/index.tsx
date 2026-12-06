@@ -4,7 +4,7 @@ import React, { useState } from "react"
 import Image from "next/image"
 import { Package, Plus, Check, ShoppingCart, Loader2, Trash2, Sparkles } from "lucide-react"
 import { formatPrice } from "@lib/util/money"
-import { addToCart } from "@lib/data/cart"
+import { useCart } from "@lib/hooks/use-cart"
 import { HoneyProductItem } from "@modules/products/components/honey-product-card"
 
 type MixMatchBoxProps = {
@@ -29,6 +29,7 @@ export default function MixMatchBox({
   const [selectedJars, setSelectedJars] = useState<HoneyProductItem[]>([])
   const [isAdding, setIsAdding] = useState(false)
   const [isSuccess, setIsSuccess] = useState(false)
+  const { addItemsBatch } = useCart()
 
   if (!products || products.length === 0) return null
 
@@ -69,19 +70,22 @@ export default function MixMatchBox({
     if (!isBoxFull) return
     try {
       setIsAdding(true)
-      for (const item of selectedJars) {
-        if (item.variantId) {
-          await addToCart({
+      await addItemsBatch(
+        selectedJars
+          .filter((item) => Boolean(item.variantId))
+          .map((item) => ({
             variantId: item.variantId,
             quantity: 1,
-            countryCode: "bd",
-          })
-        }
-      }
+            title: item.title,
+            variantTitle: item.weight || "১ কেজি",
+            price: item.price,
+            originalPrice: item.regularPrice,
+            thumbnail: item.thumbnail,
+            handle: item.handle,
+          })),
+        { openDrawer: true }
+      )
       setIsSuccess(true)
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("cart:item-added"))
-      }
       setTimeout(() => {
         setIsSuccess(false)
         setSelectedJars([])

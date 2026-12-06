@@ -4,7 +4,7 @@ import { batchSyncCart, BatchSyncPayload } from "@lib/data/cart"
 export async function POST(req: NextRequest) {
   try {
     const body: BatchSyncPayload = await req.json()
-    const result = await batchSyncCart(body)
+    const result = (await batchSyncCart(body)) as any
     const response = NextResponse.json(result)
     if (body.clearAll || result.cartDeleted) {
       response.cookies.set("_medusa_cart_id", "", { maxAge: -1, path: "/" })
