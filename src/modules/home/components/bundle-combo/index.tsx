@@ -1,7 +1,7 @@
 "use client"
 
-import React, { useState } from "react"
-import { Gift, CheckCircle2, ShoppingCart, Loader2, Plus, Sparkles } from "lucide-react"
+import React, { useRef, useState } from "react"
+import { Gift, CheckCircle2, ShoppingCart, Plus, Sparkles } from "lucide-react"
 import { formatPrice } from "@lib/util/money"
 import { useCart } from "@lib/hooks/use-cart"
 import { HoneyProductItem } from "@modules/products/components/honey-product-card"
@@ -34,9 +34,9 @@ export default function BundleCombo({
   discountType = "percentage",
   discountValue = 15,
 }: BundleComboProps) {
-  const [isAdding, setIsAdding] = useState(false)
   const [isAdded, setIsAdded] = useState(false)
   const { addItemsBatch } = useCart()
+  const isCoolingDownRef = useRef(false)
 
   if (!products || products.length === 0) return null
 
@@ -54,33 +54,33 @@ export default function BundleCombo({
       : Math.round(calcOriginal * (1 - discountValue / 100)))
   const savings = Math.max(0, calcOriginal - calcCombo)
 
-  const handleAddBundle = async () => {
-    try {
-      setIsAdding(true)
+  const handleAddBundle = () => {
+    if (isCoolingDownRef.current) return
+    isCoolingDownRef.current = true
+    setTimeout(() => {
+      isCoolingDownRef.current = false
+    }, 450)
 
-      await addItemsBatch(
-        items
-          .filter((it) => Boolean(it.variantId))
-          .map((it) => ({
-            variantId: it.variantId,
-            quantity: 1,
-            title: it.title,
-            variantTitle: it.weight || "১ কেজি",
-            price: it.price,
-            originalPrice: it.regularPrice,
-            thumbnail: it.thumbnail,
-            handle: it.handle,
-          })),
-        { promoCode, isAutomatic, openDrawer: false }
-      )
+    setIsAdded(true)
+    setTimeout(() => setIsAdded(false), 2400)
 
-      setIsAdded(true)
-      setTimeout(() => setIsAdded(false), 3000)
-    } catch (err) {
+    void addItemsBatch(
+      items
+        .filter((it) => Boolean(it.variantId))
+        .map((it) => ({
+          variantId: it.variantId,
+          quantity: 1,
+          title: it.title,
+          variantTitle: it.weight || "১ কেজি",
+          price: it.price,
+          originalPrice: it.regularPrice,
+          thumbnail: it.thumbnail,
+          handle: it.handle,
+        })),
+      { promoCode, isAutomatic, openDrawer: false }
+    ).catch((err) => {
       console.error("Bundle add error:", err)
-    } finally {
-      setIsAdding(false)
-    }
+    })
   }
 
   return (
@@ -186,15 +186,9 @@ export default function BundleCombo({
             <button
               type="button"
               onClick={handleAddBundle}
-              disabled={isAdding}
-              className="w-full sm:w-auto px-6 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-[#F05A22] to-[#E3480B] hover:from-[#E3480B] hover:to-[#CF3B02] active:scale-95 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-orange-500/20 transition-all cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto px-6 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-[#F05A22] to-[#E3480B] hover:from-[#E3480B] hover:to-[#CF3B02] active:scale-95 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-orange-500/20 transition-all cursor-pointer"
             >
-              {isAdding ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>কার্টে যোগ হচ্ছে...</span>
-                </>
-              ) : isAdded ? (
+              {isAdded ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-white" />
                   <span>কম্বো কার্টে যোগ হয়েছে!</span>

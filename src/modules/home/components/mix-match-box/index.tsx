@@ -1,8 +1,8 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useRef, useState } from "react"
 import Image from "next/image"
-import { Package, Plus, Check, ShoppingCart, Loader2, Trash2, Sparkles } from "lucide-react"
+import { Package, Plus, Check, ShoppingCart, Trash2, Sparkles } from "lucide-react"
 import { formatPrice } from "@lib/util/money"
 import { useCart } from "@lib/hooks/use-cart"
 import { HoneyProductItem } from "@modules/products/components/honey-product-card"
@@ -27,8 +27,8 @@ export default function MixMatchBox({
   discountAmount,
 }: MixMatchBoxProps) {
   const [selectedJars, setSelectedJars] = useState<HoneyProductItem[]>([])
-  const [isAdding, setIsAdding] = useState(false)
   const [isSuccess, setIsSuccess] = useState(false)
+  const isCoolingDownRef = useRef(false)
   const { addItemsBatch } = useCart()
 
   if (!products || products.length === 0) return null
@@ -66,35 +66,35 @@ export default function MixMatchBox({
     }
   }
 
-  const handleAddBoxToCart = async () => {
-    if (!isBoxFull) return
-    try {
-      setIsAdding(true)
-      await addItemsBatch(
-        selectedJars
-          .filter((item) => Boolean(item.variantId))
-          .map((item) => ({
-            variantId: item.variantId,
-            quantity: 1,
-            title: item.title,
-            variantTitle: item.weight || "১ কেজি",
-            price: item.price,
-            originalPrice: item.regularPrice,
-            thumbnail: item.thumbnail,
-            handle: item.handle,
-          })),
-        { openDrawer: false }
-      )
-      setIsSuccess(true)
-      setTimeout(() => {
-        setIsSuccess(false)
-        setSelectedJars([])
-      }, 3500)
-    } catch (err) {
+  const handleAddBoxToCart = () => {
+    if (!isBoxFull || isCoolingDownRef.current) return
+    isCoolingDownRef.current = true
+    setTimeout(() => {
+      isCoolingDownRef.current = false
+    }, 450)
+
+    const payload = selectedJars
+      .filter((item) => Boolean(item.variantId))
+      .map((item) => ({
+        variantId: item.variantId,
+        quantity: 1,
+        title: item.title,
+        variantTitle: item.weight || "১ কেজি",
+        price: item.price,
+        originalPrice: item.regularPrice,
+        thumbnail: item.thumbnail,
+        handle: item.handle,
+      }))
+
+    setIsSuccess(true)
+    setTimeout(() => {
+      setIsSuccess(false)
+      setSelectedJars([])
+    }, 2400)
+
+    void addItemsBatch(payload, { openDrawer: false }).catch((err) => {
       console.error("Box add error:", err)
-    } finally {
-      setIsAdding(false)
-    }
+    })
   }
 
   return (
@@ -196,19 +196,14 @@ export default function MixMatchBox({
             <button
               type="button"
               onClick={handleAddBoxToCart}
-              disabled={!isBoxFull || isAdding}
+              disabled={!isBoxFull}
               className={`w-full sm:w-auto px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md ${
                 isBoxFull
                   ? "bg-amber-600 hover:bg-amber-700 text-white active:scale-95"
                   : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed shadow-none"
               }`}
             >
-              {isAdding ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>কার্টে যোগ হচ্ছে...</span>
-                </>
-              ) : isSuccess ? (
+              {isSuccess ? (
                 <span>🎉 বক্স সফলভাবে যোগ হয়েছে!</span>
               ) : (
                 <>

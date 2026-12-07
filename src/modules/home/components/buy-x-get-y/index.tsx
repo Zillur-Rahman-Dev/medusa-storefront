@@ -5,7 +5,6 @@ import {
   Gift,
   CheckCircle2,
   ShoppingCart,
-  Loader2,
   Sparkles,
   Clock,
 } from "lucide-react"
@@ -66,11 +65,13 @@ export default function BuyXGetY({
   const isSelectablePool = buyItems.length > safeBuyQty
 
   const [selectedBuyItems, setSelectedBuyItems] = useState<HoneyProductItem[]>([])
-  const [isAdding, setIsAdding] = useState(false)
   const [isAdded, setIsAdded] = useState(false)
   const { addItemsBatch } = useCart()
 
   const railRef = useRef<HTMLDivElement>(null)
+  const addedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const tapCooldownRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const isCoolingDownRef = useRef(false)
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
 
@@ -92,6 +93,13 @@ export default function BuyXGetY({
       window.removeEventListener("resize", checkScroll)
     }
   }, [buyItems.length])
+
+  useEffect(() => {
+    return () => {
+      if (addedTimerRef.current) clearTimeout(addedTimerRef.current)
+      if (tapCooldownRef.current) clearTimeout(tapCooldownRef.current)
+    }
+  }, [])
 
   if (schedule?.status === "expired") return null
   if (!buyItems || buyItems.length === 0 || !rewardItems || rewardItems.length === 0) {
@@ -191,37 +199,41 @@ export default function BuyXGetY({
     railRef.current?.scrollBy({ left: dir === "left" ? -280 : 280, behavior: "smooth" })
   }
 
-  const handleAddBundleToCart = async () => {
-    if (!isReady || isAdding || isComingSoon) return
-    try {
-      setIsAdding(true)
+  const handleAddBundleToCart = () => {
+    if (!isReady || isComingSoon || isCoolingDownRef.current) return
 
-      await addItemsBatch(
-        [...activeBuyList, ...activeRewardList]
-          .filter((it) => Boolean(it.variantId))
-          .map((it) => ({
-            variantId: it.variantId,
-            quantity: 1,
-            title: it.title,
-            variantTitle: it.weight || "১ কেজি",
-            price: it.price,
-            originalPrice: it.regularPrice,
-            thumbnail: it.thumbnail,
-            handle: it.handle,
-          })),
-        { promoCode, isAutomatic, openDrawer: false }
-      )
+    isCoolingDownRef.current = true
+    if (tapCooldownRef.current) clearTimeout(tapCooldownRef.current)
+    tapCooldownRef.current = setTimeout(() => {
+      isCoolingDownRef.current = false
+    }, 450)
 
-      setIsAdded(true)
-      setTimeout(() => {
-        setIsAdded(false)
-        if (isSelectablePool) setSelectedBuyItems([])
-      }, 2600)
-    } catch (err) {
-      console.error("Buy X Get Y add error:", err)
-    } finally {
-      setIsAdding(false)
-    }
+    const itemsPayload = [...activeBuyList, ...activeRewardList]
+      .filter((it) => Boolean(it.variantId))
+      .map((it) => ({
+        variantId: it.variantId,
+        quantity: 1,
+        title: it.title,
+        variantTitle: it.weight || "১ কেজি",
+        price: it.price,
+        originalPrice: it.regularPrice,
+        thumbnail: it.thumbnail,
+        handle: it.handle,
+      }))
+
+    // Instant 0ms UI confirmation (no spinner) while batch sync & promo apply run in background
+    setIsAdded(true)
+    if (addedTimerRef.current) clearTimeout(addedTimerRef.current)
+    addedTimerRef.current = setTimeout(() => {
+      setIsAdded(false)
+      if (isSelectablePool) setSelectedBuyItems([])
+    }, 2400)
+
+    void addItemsBatch(itemsPayload, { promoCode, isAutomatic, openDrawer: false }).catch(
+      (err) => {
+        console.error("Buy X Get Y add error:", err)
+      }
+    )
   }
 
   const totalCards = safeBuyQty + safeGetQty
@@ -329,7 +341,7 @@ export default function BuyXGetY({
             <button
               type="button"
               onClick={handleAddBundleToCart}
-              disabled={!isReady || isAdding || isComingSoon}
+              disabled={!isReady || isComingSoon}
               className={`w-full sm:w-auto px-6 py-2.5 sm:py-3 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shrink-0 ${
                 isComingSoon
                   ? "bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300 cursor-not-allowed"
@@ -342,11 +354,6 @@ export default function BuyXGetY({
                 <>
                   <Clock className="w-4 h-4" />
                   <span>অফারটি শীঘ্রই শুরু হবে</span>
-                </>
-              ) : isAdding ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>কার্টে যোগ হচ্ছে...</span>
                 </>
               ) : isAdded ? (
                 <>

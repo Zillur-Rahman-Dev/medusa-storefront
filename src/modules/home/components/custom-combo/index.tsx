@@ -5,7 +5,6 @@ import {
   Gift,
   CheckCircle2,
   ShoppingCart,
-  Loader2,
   Plus,
   Check,
   X,
@@ -45,8 +44,8 @@ export default function CustomCombo({
   isAutomatic = false,
 }: CustomComboProps) {
   const [selectedJars, setSelectedJars] = useState<HoneyProductItem[]>([])
-  const [isAdding, setIsAdding] = useState(false)
   const [isAdded, setIsAdded] = useState(false)
+  const isCoolingDownRef = useRef(false)
   const { addItemsBatch } = useCart()
 
   const railRef = useRef<HTMLDivElement>(null)
@@ -122,37 +121,37 @@ export default function CustomCombo({
     el.scrollBy({ left: dir === "left" ? -280 : 280, behavior: "smooth" })
   }
 
-  const handleAddCustomCombo = async () => {
-    if (!isComplete || isAdding) return
-    try {
-      setIsAdding(true)
+  const handleAddCustomCombo = () => {
+    if (!isComplete || isCoolingDownRef.current) return
+    isCoolingDownRef.current = true
+    setTimeout(() => {
+      isCoolingDownRef.current = false
+    }, 450)
 
-      await addItemsBatch(
-        selectedJars
-          .filter((it) => Boolean(it.variantId))
-          .map((it) => ({
-            variantId: it.variantId,
-            quantity: 1,
-            title: it.title,
-            variantTitle: it.weight || "১ কেজি",
-            price: it.price,
-            originalPrice: it.regularPrice,
-            thumbnail: it.thumbnail,
-            handle: it.handle,
-          })),
-        { promoCode, isAutomatic, openDrawer: false }
-      )
+    const payload = selectedJars
+      .filter((it) => Boolean(it.variantId))
+      .map((it) => ({
+        variantId: it.variantId,
+        quantity: 1,
+        title: it.title,
+        variantTitle: it.weight || "১ কেজি",
+        price: it.price,
+        originalPrice: it.regularPrice,
+        thumbnail: it.thumbnail,
+        handle: it.handle,
+      }))
 
-      setIsAdded(true)
-      setTimeout(() => {
-        setIsAdded(false)
-        setSelectedJars([])
-      }, 2400)
-    } catch (err) {
-      console.error("Custom combo add error:", err)
-    } finally {
-      setIsAdding(false)
-    }
+    setIsAdded(true)
+    setTimeout(() => {
+      setIsAdded(false)
+      setSelectedJars([])
+    }, 2400)
+
+    void addItemsBatch(payload, { promoCode, isAutomatic, openDrawer: false }).catch(
+      (err) => {
+        console.error("Custom combo add error:", err)
+      }
+    )
   }
 
   return (
@@ -314,19 +313,14 @@ export default function CustomCombo({
               <button
                 type="button"
                 onClick={handleAddCustomCombo}
-                disabled={!isComplete || isAdding}
+                disabled={!isComplete}
                 className={`w-full sm:w-auto px-5 py-2 sm:py-2.5 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shrink-0 ${
                   isComplete
                     ? "bg-gradient-to-r from-[#F05A22] to-[#E3480B] hover:from-[#E3480B] hover:to-[#CF3B02] active:scale-95 text-white shadow-md shadow-orange-500/20 cursor-pointer"
                     : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 cursor-not-allowed"
                 }`}
               >
-                {isAdding ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>কার্টে যোগ হচ্ছে...</span>
-                  </>
-                ) : isAdded ? (
+                {isAdded ? (
                   <>
                     <CheckCircle2 className="w-4 h-4 text-white" />
                     <span>কম্বো কার্টে যোগ হয়েছে!</span>
