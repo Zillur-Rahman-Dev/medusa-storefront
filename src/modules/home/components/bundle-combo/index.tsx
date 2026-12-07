@@ -5,6 +5,7 @@ import { Gift, CheckCircle2, ShoppingCart, Loader2, Plus, Sparkles } from "lucid
 import { formatPrice } from "@lib/util/money"
 import { useCart } from "@lib/hooks/use-cart"
 import { HoneyProductItem } from "@modules/products/components/honey-product-card"
+import { FALLBACK_HONEY_IMAGE, optimizeCloudinaryUrl } from "@lib/util/media-helpers"
 
 type BundleComboProps = {
   products?: HoneyProductItem[]
@@ -19,12 +20,6 @@ type BundleComboProps = {
   discountType?: "percentage" | "fixed"
   discountValue?: number
 }
-
-const FALLBACK_HONEY_IMAGES = [
-  "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167286/c5582ba6-d0c3-43b3-afbf-57ead15f9b54_imgi_138_c9eefb3810ff098b0fc9651e2e21f012.jpg.jpg",
-  "https://res.cloudinary.com/dqseoiw8p/raw/upload/v1794166098/e9b3e553-c496-419a-a1ca-e817d73045f1_imgi_176_1751782381-whatsapp-image-2025-07-05-at-9.47.28-pm.jpg",
-  "https://res.cloudinary.com/dqseoiw8p/image/upload/v1794167194/2f318c58-a2a2-48bc-80e6-56ccd4b5a553_imgi_176_1751782381-whatsapp-image-2025-07-05-at-9.47.28-pm.jpg.jpg",
-]
 
 export default function BundleCombo({
   products = [],
@@ -76,7 +71,7 @@ export default function BundleCombo({
             thumbnail: it.thumbnail,
             handle: it.handle,
           })),
-        { promoCode, isAutomatic, openDrawer: true }
+        { promoCode, isAutomatic, openDrawer: false }
       )
 
       setIsAdded(true)
@@ -128,8 +123,10 @@ export default function BundleCombo({
           {/* 3-Item Micro Cards in Connected Row with '+' Connectors */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 relative">
             {items.map((prod, idx) => {
-              const fallbackImg = FALLBACK_HONEY_IMAGES[idx % FALLBACK_HONEY_IMAGES.length]
-              const displayImg = prod.thumbnail || fallbackImg
+              const displayImg = optimizeCloudinaryUrl(
+                prod.thumbnail || FALLBACK_HONEY_IMAGE,
+                200
+              )
 
               return (
                 <div

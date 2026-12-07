@@ -47,6 +47,11 @@ export type UndoableDeletedItem = {
   quantity: number
 }
 
+export type CartAddPulseEvent = {
+  id: number
+  delta: number
+}
+
 export type CartContextValue = {
   cart: HttpTypes.StoreCart | null
   items: ConsolidatedCartItem[]
@@ -57,6 +62,7 @@ export type CartContextValue = {
   isFetching: boolean
   isDrawerOpen: boolean
   isBadgePulsing: boolean
+  lastCartAddEvent: CartAddPulseEvent | null
   toastMessage: string | null
   undoItem: UndoableDeletedItem | null
   skeletonVariantIds: Set<string>
@@ -149,6 +155,7 @@ export function CartProvider({
   const [shippingOptions, setShippingOptions] = useState<StoreCartShippingOption[]>(initialShippingOptions)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [isBadgePulsing, setIsBadgePulsing] = useState(false)
+  const [lastCartAddEvent, setLastCartAddEvent] = useState<CartAddPulseEvent | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [undoItem, setUndoItem] = useState<UndoableDeletedItem | null>(null)
   const [promoError, setPromoError] = useState<string | null>(null)
@@ -175,7 +182,12 @@ export function CartProvider({
   const prevInitialCartRef = useRef<HttpTypes.StoreCart | null | undefined>(initialCart)
   const hasClientMutatedRef = useRef(false)
   const mutationSeqRef = useRef(0)
+  const itemMutationSeqRef = useRef(0)
+  const lastSyncedItemSeqRef = useRef(0)
+  const inFlightItemSeqRef = useRef(0)
+  const dropSeqRef = useRef(0)
   const isPromoMutatingRef = useRef(false)
+  const promoInFlightRef = useRef<Promise<unknown> | null>(null)
 
   const {
     data: cart = null,
@@ -277,7 +289,9 @@ export function CartProvider({
     }
 
     if (isSyncingRef.current) {
-      pendingResyncRef.current = true
+      if (itemMutationSeqRef.current !== inFlightItemSeqRef.current) {
+        pendingResyncRef.current = true
+      }
       return new Promise<boolean>((resolve) => {
         syncWaitersRef.current.push(resolve)
       })
@@ -285,6 +299,8 @@ export function CartProvider({
 
     isSyncingRef.current = true
     const syncSeq = mutationSeqRef.current
+    const syncItemSeq = itemMutationSeqRef.current
+    inFlightItemSeqRef.current = syncItemSeq
     let overallSuccess = true
 
     try {
@@ -312,8 +328,9 @@ export function CartProvider({
       }
 
       const data = await res.json()
+      lastSyncedItemSeqRef.current = syncItemSeq
 
-      if (mutationSeqRef.current !== syncSeq && !syncTimerRef.current) {
+      if (itemMutationSeqRef.current !== syncItemSeq && !syncTimerRef.current) {
         pendingResyncRef.current = true
       }
 
@@ -334,16 +351,21 @@ export function CartProvider({
       showToast("কার্ট আপডেট করতে সমস্যা হয়েছে, সার্ভারের সাথে পুনরায় সিঙ্ক করা হয়েছে।")
     } finally {
       isSyncingRef.current = false
+      inFlightItemSeqRef.current = 0
       if (pendingResyncRef.current) {
         pendingResyncRef.current = false
         const nextOk = await performBatchSync()
         const waiters = syncWaitersRef.current.splice(0)
         waiters.forEach((fn) => fn(nextOk))
         overallSuccess = nextOk
-      } else if (!syncTimerRef.current && !isPromoMutatingRef.current && mutationSeqRef.current === syncSeq) {
-        clearLoadingIndicators()
-        const waiters = syncWaitersRef.current.splice(0)
-        waiters.forEach((fn) => fn(overallSuccess))
+      } else {
+        if (!syncTimerRef.current && !isPromoMutatingRef.current && mutationSeqRef.current === syncSeq) {
+          clearLoadingIndicators()
+        }
+        if (!syncTimerRef.current) {
+          const waiters = syncWaitersRef.current.splice(0)
+          waiters.forEach((fn) => fn(overallSuccess))
+        }
       }
     }
 
@@ -361,13 +383,46 @@ export function CartProvider({
     [performBatchSync]
   )
 
-  const flushSync = useCallback(async (): Promise<boolean> => {
+  const flushItemSync = useCallback(async (): Promise<boolean> => {
+    const hasTimer = Boolean(syncTimerRef.current)
     if (syncTimerRef.current) {
       clearTimeout(syncTimerRef.current)
       syncTimerRef.current = null
     }
+
+    if (isSyncingRef.current) {
+      if (hasTimer || itemMutationSeqRef.current !== inFlightItemSeqRef.current) {
+        pendingResyncRef.current = true
+      }
+      return new Promise<boolean>((resolve) => {
+        syncWaitersRef.current.push(resolve)
+      })
+    }
+
+    const hasUnsyncedItems =
+      hasTimer ||
+      pendingResyncRef.current ||
+      itemMutationSeqRef.current !== lastSyncedItemSeqRef.current
+
+    if (!hasUnsyncedItems) {
+      return true
+    }
+
+    pendingResyncRef.current = false
     return performBatchSync()
   }, [performBatchSync])
+
+  const flushSync = useCallback(async (): Promise<boolean> => {
+    const itemSynced = await flushItemSync()
+    if (promoInFlightRef.current) {
+      try {
+        await promoInFlightRef.current
+      } catch {
+        // Promo errors are surfaced via promoError state
+      }
+    }
+    return itemSynced
+  }, [flushItemSync])
 
   const trackRapidClick = useCallback(
     (variantKey: string) => {
@@ -390,6 +445,11 @@ export function CartProvider({
     [performBatchSync, scheduleSync]
   )
 
+  const emitFloatingCartDrop = useCallback((delta: number = 1) => {
+    dropSeqRef.current += 1
+    setLastCartAddEvent({ id: dropSeqRef.current, delta: Math.max(1, delta) })
+  }, [])
+
   // 1. Add Item (0ms Optimistic Update + Partial Inline Skeleton for new item)
   const addItem = useCallback(
     (input: AddToCartInput) => {
@@ -405,7 +465,7 @@ export function CartProvider({
       const existingTotalQty = existing.reduce((s, i) => s + (i.quantity || 0), 0)
       if (existingTotalQty >= MAX_ITEM_QUANTITY) {
         showToast("সর্বোচ্চ ২০টি পণ্য অর্ডার করা যাবে")
-        if (input.openDrawer) setIsDrawerOpen(true)
+        if (input.openDrawer === true) setIsDrawerOpen(true)
         return
       }
 
@@ -414,7 +474,10 @@ export function CartProvider({
 
       hasClientMutatedRef.current = true
       mutationSeqRef.current += 1
+      itemMutationSeqRef.current += 1
       void queryClient.cancelQueries({ queryKey: CART_QUERY_KEY })
+
+      emitFloatingCartDrop(addQty)
 
       if (isNewItem) {
         setIsBadgePulsing(true)
@@ -471,7 +534,7 @@ export function CartProvider({
         }
       })
 
-      if (input.openDrawer !== false && input.openDrawer !== undefined) {
+      if (input.openDrawer === true) {
         setIsDrawerOpen(true)
       }
 
@@ -482,7 +545,7 @@ export function CartProvider({
         trackRapidClick(input.variantId)
       }
     },
-    [queryClient, scheduleSync, showToast, trackRapidClick]
+    [emitFloatingCartDrop, queryClient, scheduleSync, showToast, trackRapidClick]
   )
 
   // 2. Add Combo / Multiple Items Atomically
@@ -511,11 +574,14 @@ export function CartProvider({
 
       hasClientMutatedRef.current = true
       mutationSeqRef.current += 1
+      itemMutationSeqRef.current += 1
       void queryClient.cancelQueries({ queryKey: CART_QUERY_KEY })
 
       setIsBadgePulsing(true)
       if (badgeTimerRef.current) clearTimeout(badgeTimerRef.current)
       badgeTimerRef.current = setTimeout(() => setIsBadgePulsing(false), 550)
+      const batchQty = grouped.reduce((s, g) => s + g.quantity, 0)
+      emitFloatingCartDrop(batchQty)
 
       setSkeletonVariantIds((prev) => {
         const next = new Set(prev)
@@ -563,7 +629,7 @@ export function CartProvider({
         }
       })
 
-      if (opts?.openDrawer !== false) {
+      if (opts?.openDrawer === true) {
         setIsDrawerOpen(true)
       }
 
@@ -580,7 +646,7 @@ export function CartProvider({
 
       return synced
     },
-    [flushSync, queryClient]
+    [emitFloatingCartDrop, flushSync, queryClient]
   )
 
   // 4. Delete Item (0ms Optimistic Removal + Undo Toast)
@@ -611,6 +677,7 @@ export function CartProvider({
 
       hasClientMutatedRef.current = true
       mutationSeqRef.current += 1
+      itemMutationSeqRef.current += 1
       void queryClient.cancelQueries({ queryKey: CART_QUERY_KEY })
 
       setVariantOrder((prev) => prev.filter((k) => k !== targetKey))
@@ -656,11 +723,24 @@ export function CartProvider({
 
       hasClientMutatedRef.current = true
       mutationSeqRef.current += 1
+      itemMutationSeqRef.current += 1
       void queryClient.cancelQueries({ queryKey: CART_QUERY_KEY })
 
       const currentCart = queryClient.getQueryData<HttpTypes.StoreCart | null>(CART_QUERY_KEY)
       const targetKey =
         findTargetVariantKey(currentCart?.items || [], variantIdOrLineId) || variantIdOrLineId
+      const prevQty = (currentCart?.items || [])
+        .filter(
+          (i) =>
+            i.id === variantIdOrLineId ||
+            i.variant_id === targetKey ||
+            i.variant?.id === targetKey
+        )
+        .reduce((s, i) => s + (i.quantity || 0), 0)
+
+      if (nextQuantity > prevQty) {
+        emitFloatingCartDrop(nextQuantity - prevQty)
+      }
 
       // Continuous Skeleton Lock from 1st click through last click ONLY on this item & summary
       setSkeletonVariantIds((prev) => new Set(prev).add(targetKey))
@@ -710,7 +790,7 @@ export function CartProvider({
 
       trackRapidClick(targetKey)
     },
-    [deleteItem, queryClient, showToast, trackRapidClick]
+    [deleteItem, emitFloatingCartDrop, queryClient, showToast, trackRapidClick]
   )
 
   const undoLastDelete = useCallback(() => {
@@ -733,8 +813,13 @@ export function CartProvider({
   const promoMutation = useMutation({
     mutationFn: async (codes: string[]) => {
       // Ensure any pending cart item sync finishes first so server cart exists and has latest items
-      await flushSync()
-      return applyPromotions(codes)
+      await flushItemSync()
+      const res = await applyPromotions(codes)
+      if (res?.success && res?.cart) {
+        mutationSeqRef.current += 1
+        queryClient.setQueryData(CART_QUERY_KEY, res.cart)
+      }
+      return res
     },
     onMutate: async () => {
       isPromoMutatingRef.current = true
@@ -795,11 +880,19 @@ export function CartProvider({
       const existingManualCodes = currentPromos
         .filter((p) => !p?.is_automatic && p?.code)
         .map((p) => String(p.code))
-      const res = await promoMutation.mutateAsync([...existingManualCodes, cleanCode])
-      if (res && !res.success) {
-        return { success: false, error: res.error }
+      const promoPromise = promoMutation.mutateAsync([...existingManualCodes, cleanCode])
+      promoInFlightRef.current = promoPromise
+      try {
+        const res = await promoPromise
+        if (res && !res.success) {
+          return { success: false, error: res.error }
+        }
+        return { success: true }
+      } finally {
+        if (promoInFlightRef.current === promoPromise) {
+          promoInFlightRef.current = null
+        }
       }
-      return { success: true }
     },
     [promoMutation, queryClient]
   )
@@ -817,11 +910,19 @@ export function CartProvider({
         )
         .map((p) => String(p.code))
 
-      const res = await promoMutation.mutateAsync(remainingManualCodes)
-      if (res && !res.success) {
-        return { success: false, error: res.error }
+      const promoPromise = promoMutation.mutateAsync(remainingManualCodes)
+      promoInFlightRef.current = promoPromise
+      try {
+        const res = await promoPromise
+        if (res && !res.success) {
+          return { success: false, error: res.error }
+        }
+        return { success: true }
+      } finally {
+        if (promoInFlightRef.current === promoPromise) {
+          promoInFlightRef.current = null
+        }
       }
-      return { success: true }
     },
     [promoMutation, queryClient]
   )
@@ -831,6 +932,9 @@ export function CartProvider({
       clearTimeout(syncTimerRef.current)
       syncTimerRef.current = null
     }
+    pendingResyncRef.current = false
+    itemMutationSeqRef.current = 0
+    lastSyncedItemSeqRef.current = 0
     setVariantOrder([])
     clearLoadingIndicators()
     queryClient.setQueryData(CART_QUERY_KEY, null)
@@ -859,6 +963,7 @@ export function CartProvider({
       isFetching,
       isDrawerOpen,
       isBadgePulsing,
+      lastCartAddEvent,
       toastMessage,
       undoItem,
       skeletonVariantIds,
@@ -893,6 +998,7 @@ export function CartProvider({
       isFetching,
       isDrawerOpen,
       isBadgePulsing,
+      lastCartAddEvent,
       toastMessage,
       undoItem,
       skeletonVariantIds,

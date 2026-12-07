@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
     const revalidatedTags: string[] = []
     const revalidatedPaths: string[] = []
 
-    for (const tag of tagsToRevalidate) {
+    for (const tag of Array.from(tagsToRevalidate)) {
       try {
         revalidateTag(tag)
         revalidatedTags.push(tag)
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    for (const p of pathsToRevalidate) {
+    for (const p of Array.from(pathsToRevalidate)) {
       try {
         revalidatePath(p)
         revalidatedPaths.push(p)

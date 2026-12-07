@@ -33,7 +33,7 @@ const safeRevalidateTag = (tag?: string) => {
 }
 
 const CART_FIELDS =
-  "*items, *region, *items.product, *items.product.images, *items.variant, *items.thumbnail, *items.metadata, +items.total, +items.original_total, +items.discount_total, +items.compare_at_unit_price, +discount_total, +subtotal, +total, +item_total, *promotions, +promotions.*, *promotions.application_method, +shipping_methods.name, *items.variant.product.title, *items.variant.product.handle, *items.variant.product.thumbnail, *items.variant.product.images, *items.adjustments, *payment_collection, *payment_collection.payment_sessions, *shipping_methods"
+  "*items, *region, *items.product, *items.product.images, *items.variant, *items.thumbnail, *items.metadata, +items.total, +items.original_total, +items.discount_total, +items.compare_at_unit_price, +discount_total, +subtotal, +total, +item_total, +shipping_total, *promotions, +promotions.*, *promotions.application_method, +shipping_methods.name, +shipping_methods.amount, *items.variant.product.title, *items.variant.product.handle, *items.variant.product.thumbnail, *items.variant.product.images, *items.adjustments, *payment_collection, *payment_collection.payment_sessions, *shipping_methods"
 
 /**
  * Retrieves a cart by its ID. If no ID is provided, it will use the cart ID from the cookies.
@@ -516,7 +516,7 @@ export async function batchSyncCart(payload: BatchSyncPayload) {
         }
       }
 
-      for (const [vId, qty] of desiredMap.entries()) {
+      for (const [vId, qty] of Array.from(desiredMap.entries())) {
         if (!processedVariants.has(vId)) {
           try {
             await sdk.store.cart.createLineItem(
@@ -690,10 +690,17 @@ export async function setShippingMethod({
   }
 
   return sdk.store.cart
-    .addShippingMethod(cartId, { option_id: shippingMethodId }, {}, headers)
+    .addShippingMethod(
+      cartId,
+      { option_id: shippingMethodId },
+      { fields: CART_FIELDS },
+      headers
+    )
     .then(async () => {
       const cartCacheTag = await getCacheTag("carts")
       safeRevalidateTag(cartCacheTag)
+      const fullCart = await retrieveCart(cartId)
+      return { cart: fullCart }
     })
     .catch(medusaError)
 }
@@ -822,9 +829,7 @@ export async function applyPromotions(codes: string[]) {
     const fulfillmentCacheTag = await getCacheTag("fulfillment")
     safeRevalidateTag(fulfillmentCacheTag)
 
-    const fullCart = updated?.cart?.items
-      ? updated.cart
-      : await retrieveCart(cartId)
+    const fullCart = await retrieveCart(cartId)
 
     return {
       success: true,

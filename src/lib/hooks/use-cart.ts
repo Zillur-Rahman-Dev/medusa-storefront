@@ -56,6 +56,7 @@ export function useCart(): CartContextValue {
     isFetching,
     isDrawerOpen: false,
     isBadgePulsing: false,
+    lastCartAddEvent: null,
     toastMessage: null,
     undoItem: null,
     skeletonVariantIds: new Set(),

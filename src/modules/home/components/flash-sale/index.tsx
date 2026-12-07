@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { Clock, ArrowRight, Flame } from "lucide-react"
 import HoneyProductCard, { HoneyProductItem } from "@modules/products/components/honey-product-card"
+import { toBengaliDigits } from "@lib/util/money"
 
 type FlashSaleProps = {
   products?: HoneyProductItem[]
@@ -68,11 +69,7 @@ export default function FlashSale({
     return () => clearInterval(interval)
   }, [targetTime, countdownEnd])
 
-  const formatDigit = (n: number) => {
-    const str = String(n).padStart(2, "0")
-    const bnDigits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"]
-    return str.replace(/\d/g, (d) => bnDigits[parseInt(d)])
-  }
+  const formatDigit = (n: number) => toBengaliDigits(String(n).padStart(2, "0"))
 
   // Auto-hide completely when campaign expires or if no products
   if (isExpired || !products || products.length === 0) return null

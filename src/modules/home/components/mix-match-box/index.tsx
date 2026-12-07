@@ -83,7 +83,7 @@ export default function MixMatchBox({
             thumbnail: item.thumbnail,
             handle: item.handle,
           })),
-        { openDrawer: true }
+        { openDrawer: false }
       )
       setIsSuccess(true)
       setTimeout(() => {

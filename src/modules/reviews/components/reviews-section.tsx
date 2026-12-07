@@ -1,26 +1,14 @@
 "use client"
 
 import React, { useState, useEffect, useRef } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Star, Plus } from "lucide-react"
 import { ReviewItem } from "../types"
 import ReviewCard from "./review-card"
 import ReviewModal from "./review-modal"
+import { toBengaliDigits } from "@lib/util/money"
 
-function toBengaliDigits(num: number | string): string {
-  const bnDigits: Record<string, string> = {
-    "0": "০",
-    "1": "১",
-    "2": "২",
-    "3": "৩",
-    "4": "৪",
-    "5": "৫",
-    "6": "৬",
-    "7": "৭",
-    "8": "৮",
-    "9": "৯",
-  }
-  return String(num).replace(/[0-9]/g, (d) => bnDigits[d] || d)
-}
+export const REVIEWS_QUERY_KEY = ["reviews"] as const
 
 const DEFAULT_REVIEWS: ReviewItem[] = [
   {
@@ -99,7 +87,7 @@ export default function ReviewsSection({
   title = "হাজারো পরিবারের প্রতিদিনের বিশ্বস্ত সঙ্গী",
   subtitle = "আমাদের খাঁটি প্রাকৃতিক মধু নিয়মিত ব্যবহারকারী সম্মানিত গ্রাহকদের বাস্তব অভিজ্ঞতা ও মতামত।",
 }: ReviewsSectionProps) {
-  const [reviews, setReviews] = useState<ReviewItem[]>(DEFAULT_REVIEWS)
+  const queryClient = useQueryClient()
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false)
   const [filterRating, setFilterRating] = useState<number | null>(null)
   const [activeIndex, setActiveIndex] = useState<number>(0)
@@ -108,78 +96,75 @@ export default function ReviewsSection({
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const cardRefs = useRef<(HTMLDivElement | null)[]>([])
 
-  // Fetch dynamic reviews from Neon DB (via Next.js /api/reviews) with fallbacks
-  useEffect(() => {
-    let isMounted = true
-
-    async function loadReviews() {
+  // Fetch dynamic reviews from Neon DB via TanStack Query
+  const { data: reviews = DEFAULT_REVIEWS } = useQuery<ReviewItem[]>({
+    queryKey: REVIEWS_QUERY_KEY,
+    queryFn: async () => {
       try {
         const res = await fetch("/api/reviews")
-        if (res.ok) {
-          const data = await res.json()
-          if (data.success && Array.isArray(data.reviews) && data.reviews.length > 0) {
-            if (isMounted) {
-              setReviews([...data.reviews, ...DEFAULT_REVIEWS])
-              return
-            }
-          }
+        if (!res.ok) return DEFAULT_REVIEWS
+        const data = await res.json()
+        if (data?.success && Array.isArray(data.reviews) && data.reviews.length > 0) {
+          return [...data.reviews, ...DEFAULT_REVIEWS]
         }
-      } catch (err) {
-        // Fallback to local storage or defaults if offline / network issue
+      } catch {
+        // Fallback cleanly to built-in reviews when offline
       }
+      return DEFAULT_REVIEWS
+    },
+    initialData: DEFAULT_REVIEWS,
+    initialDataUpdatedAt: 0,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: false,
+  })
 
-      // LocalStorage fallback
-      try {
-        const saved = localStorage.getItem("pure_honey_client_reviews")
-        if (saved && isMounted) {
-          const parsed = JSON.parse(saved)
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setReviews([...parsed, ...DEFAULT_REVIEWS])
-          }
-        }
-      } catch (e) {}
-    }
-
-    loadReviews()
-
-    return () => {
-      isMounted = false
-    }
-  }, [])
-
-  const handleAddReview = async (newRevData: Omit<ReviewItem, "id">) => {
-    try {
+  const addReviewMutation = useMutation({
+    mutationFn: async (newRevData: Omit<ReviewItem, "id">) => {
       const res = await fetch("/api/reviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newRevData),
       })
-
-      let createdReview: ReviewItem
-
-      if (res.ok) {
-        const data = await res.json()
-        createdReview = data.review
-      } else {
-        createdReview = {
-          ...newRevData,
-          id: `user-${Date.now()}`,
-        }
+      if (!res.ok) {
+        throw new Error("Failed to submit review")
       }
-
-      const updated = [createdReview, ...reviews]
-      setReviews(updated)
-
-      try {
-        const userReviews = updated.filter((r) => r.id.startsWith("rev-") || r.id.startsWith("user-"))
-        localStorage.setItem("pure_honey_client_reviews", JSON.stringify(userReviews.slice(0, 10)))
-      } catch (e) {}
-    } catch (err) {
-      const fallbackReview: ReviewItem = {
+      const data = await res.json()
+      return data.review as ReviewItem
+    },
+    onMutate: async (newRevData) => {
+      await queryClient.cancelQueries({ queryKey: REVIEWS_QUERY_KEY })
+      const previous = queryClient.getQueryData<ReviewItem[]>(REVIEWS_QUERY_KEY)
+      const optimisticId = `optimistic-${Date.now()}`
+      const optimisticReview: ReviewItem = {
         ...newRevData,
-        id: `user-${Date.now()}`,
+        id: optimisticId,
       }
-      setReviews([fallbackReview, ...reviews])
+      queryClient.setQueryData<ReviewItem[]>(REVIEWS_QUERY_KEY, (old = DEFAULT_REVIEWS) => [
+        optimisticReview,
+        ...old,
+      ])
+      return { previous, optimisticId }
+    },
+    onSuccess: (createdReview, _vars, context) => {
+      if (createdReview?.id) {
+        queryClient.setQueryData<ReviewItem[]>(REVIEWS_QUERY_KEY, (old = DEFAULT_REVIEWS) =>
+          old.map((r) => (r.id === context?.optimisticId ? createdReview : r))
+        )
+      }
+      void queryClient.invalidateQueries({ queryKey: REVIEWS_QUERY_KEY })
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(REVIEWS_QUERY_KEY, context.previous)
+      }
+    },
+  })
+
+  const handleAddReview = async (newRevData: Omit<ReviewItem, "id">) => {
+    try {
+      await addReviewMutation.mutateAsync(newRevData)
+    } catch {
+      // Optimistic rollback handled in onError
     }
   }
 

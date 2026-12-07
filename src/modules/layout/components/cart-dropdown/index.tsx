@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useState, useTransition } from "react"
+import React, { useEffect, useRef, useState, useTransition } from "react"
 import { createPortal } from "react-dom"
 import { useParams, usePathname, useRouter } from "next/navigation"
 import {
@@ -18,6 +18,7 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import { useCart } from "@lib/hooks/use-cart"
 import { MAX_ITEM_QUANTITY } from "@lib/util/cart-helpers"
 import { formatPrice, formatSize } from "@lib/util/money"
+import { optimizeCloudinaryUrl } from "@lib/util/media-helpers"
 import {
   AppliedPromotionsList,
   CollapsiblePromoInput,
@@ -40,7 +41,7 @@ export default function CartDropdown() {
     freeShippingProgress,
     isInitialLoading,
     isDrawerOpen,
-    isBadgePulsing,
+    lastCartAddEvent,
     toastMessage,
     undoItem,
     skeletonVariantIds,
@@ -65,10 +66,41 @@ export default function CartDropdown() {
   const [mounted, setMounted] = useState(false)
   const [isCheckingOut, setIsCheckingOut] = useState(false)
   const [isPending, startTransition] = useTransition()
+  const [activeDrops, setActiveDrops] = useState<Array<{ id: number; delta: number }>>([])
+  const [isFloatingGlowing, setIsFloatingGlowing] = useState(false)
+
+  const lastHandledDropIdRef = useRef<number>(0)
+  const dropCleanupTimersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({})
+  const glowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     setMounted(true)
+    return () => {
+      if (glowTimerRef.current) clearTimeout(glowTimerRef.current)
+      Object.values(dropCleanupTimersRef.current).forEach((t) => clearTimeout(t))
+    }
   }, [])
+
+  useEffect(() => {
+    if (!lastCartAddEvent || lastCartAddEvent.id === lastHandledDropIdRef.current) return
+    lastHandledDropIdRef.current = lastCartAddEvent.id
+
+    if (isDrawerOpen || isCheckoutPage || isCartPage) return
+
+    const evt = lastCartAddEvent
+    setActiveDrops((prev) => [...prev.slice(-4), evt])
+    setIsFloatingGlowing(true)
+
+    if (glowTimerRef.current) clearTimeout(glowTimerRef.current)
+    glowTimerRef.current = setTimeout(() => {
+      setIsFloatingGlowing(false)
+    }, 540)
+
+    dropCleanupTimersRef.current[evt.id] = setTimeout(() => {
+      setActiveDrops((prev) => prev.filter((d) => d.id !== evt.id))
+      delete dropCleanupTimersRef.current[evt.id]
+    }, 500)
+  }, [lastCartAddEvent, isDrawerOpen, isCheckoutPage, isCartPage])
 
   const isBusyUpdating = isCheckingOut || (isCheckoutPage && isPending && isDrawerOpen)
   const hasItems = items.length > 0
@@ -109,20 +141,9 @@ export default function CartDropdown() {
         <div className="relative">
           <ShoppingCart className="w-5 h-5 text-zinc-700 dark:text-zinc-200" />
           {summary.totalItems > 0 && (
-            <>
-              {isBadgePulsing && (
-                <span className="absolute -top-1.5 -right-2 min-w-4 h-4 px-1 rounded-full bg-amber-400 animate-ping opacity-75 pointer-events-none" />
-              )}
-              <span
-                className={`absolute -top-1.5 -right-2 font-bold text-[10px] min-w-4 h-4 px-1 rounded-full flex items-center justify-center shadow-sm text-white select-none transition-all duration-500 ease-out ${
-                  isBadgePulsing
-                    ? "scale-125 bg-amber-500 shadow-md shadow-amber-500/60 ring-2 ring-amber-300"
-                    : "scale-100 bg-amber-500"
-                }`}
-              >
-                {formatSize(String(summary.totalItems))}
-              </span>
-            </>
+            <span className="absolute -top-1.5 -right-2 font-bold text-[10px] min-w-4 h-4 px-1 rounded-full flex items-center justify-center shadow-sm text-white select-none bg-amber-500">
+              {formatSize(String(summary.totalItems))}
+            </span>
           )}
         </div>
         <span className="text-[11px] font-semibold mt-0.5 leading-tight">কার্ট</span>
@@ -136,28 +157,164 @@ export default function CartDropdown() {
               <button
                 type="button"
                 onClick={openDrawer}
-                className="fixed right-0 top-1/2 -translate-y-1/2 z-[9990] flex flex-col rounded-l-[6px] overflow-hidden shadow-xl hover:shadow-2xl border-l border-y border-[#f26522] cursor-pointer transition-all duration-200 select-none group hover:-translate-x-0.5 active:scale-95"
+                data-testid="floating-cart-button"
+                className="fixed right-0 top-1/2 -translate-y-1/2 z-[9990] w-[74px] md:w-[86px] cursor-pointer select-none group focus:outline-none overflow-visible"
                 aria-label="শপিং কার্ট খুলুন"
               >
-                <div className="bg-[#f26522] py-1.5 md:py-2 px-2 md:px-2.5 flex flex-col items-center justify-center text-white min-w-[62px] md:min-w-[76px]">
-                  <ShoppingBag className="w-4 h-4 md:w-5 md:h-5 text-white stroke-[2.2] group-hover:scale-105 transition-transform" />
-                  <span className="text-[10px] md:text-[11px] font-bold leading-tight mt-0.5 whitespace-nowrap">
-                    {formatSize(String(summary.totalItems))} টি পণ্য
-                  </span>
-                </div>
-                <div className="bg-white dark:bg-zinc-900 py-1 md:py-1.5 px-1.5 md:px-2 text-center border-t border-orange-200 dark:border-zinc-800">
-                  {isSummarySkeleton ? (
-                    <InlineSkeleton className="h-3.5 w-12 mx-auto" />
-                  ) : (
+                {/* Golden Honey Drop Effects (falls from above directly into the floating cart) */}
+                {activeDrops.map((drop) => (
+                  <React.Fragment key={drop.id}>
                     <span
-                      className={`text-[10px] md:text-[11px] sm:text-xs font-black text-[#f26522] tracking-tight leading-none block whitespace-nowrap transition-opacity ${
-                        isSummaryDimmed ? "opacity-50" : "opacity-100"
-                      }`}
+                      className="honey-drop-fall pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 z-30"
+                      aria-hidden="true"
                     >
-                      {formatPrice(drawerPayableTotal)}
+                      <svg
+                        width="18"
+                        height="22"
+                        viewBox="0 0 24 30"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <defs>
+                          <linearGradient
+                            id={`honeyDropGrad-${drop.id}`}
+                            x1="12"
+                            y1="1"
+                            x2="12"
+                            y2="29"
+                            gradientUnits="userSpaceOnUse"
+                          >
+                            <stop offset="0%" stopColor="#FDE68A" />
+                            <stop offset="50%" stopColor="#F59E0B" />
+                            <stop offset="100%" stopColor="#D97706" />
+                          </linearGradient>
+                        </defs>
+                        <path
+                          d="M12 1.5C12 1.5 21.5 12.2 21.5 19.2C21.5 24.45 17.25 28.5 12 28.5C6.75 28.5 2.5 24.45 2.5 19.2C2.5 12.2 12 1.5 12 1.5Z"
+                          fill={`url(#honeyDropGrad-${drop.id})`}
+                          stroke="#B45309"
+                          strokeWidth="1"
+                        />
+                        <ellipse
+                          cx="8.5"
+                          cy="18.2"
+                          rx="2"
+                          ry="3.6"
+                          transform="rotate(-18 8.5 18.2)"
+                          fill="#FEF3C7"
+                          fillOpacity="0.75"
+                        />
+                      </svg>
                     </span>
-                  )}
+
+                    <span
+                      className="honey-splash-ring pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2 w-8 h-3 rounded-full border-2 border-amber-400 z-20"
+                      aria-hidden="true"
+                    />
+
+                    <span
+                      className="honey-delta-float pointer-events-none absolute -top-6 right-1.5 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-black shadow-md z-30 tabular-nums"
+                      aria-hidden="true"
+                    >
+                      +{formatSize(String(drop.delta))}
+                    </span>
+                  </React.Fragment>
+                ))}
+
+                {/* Rock-solid fixed-dimension pill card (0px shift between skeleton & live total) */}
+                <div
+                  className={`w-full flex flex-col rounded-l-[6px] overflow-hidden border-l border-y border-[#f26522] transition-all duration-200 group-hover:-translate-x-0.5 group-active:scale-95 ${
+                    isFloatingGlowing
+                      ? "ring-2 ring-amber-400 shadow-[0_0_22px_rgba(245,158,11,0.65)] scale-[1.03]"
+                      : "shadow-xl hover:shadow-2xl scale-100"
+                  }`}
+                >
+                  <div className="bg-[#f26522] w-full h-[50px] md:h-[56px] px-1.5 flex flex-col items-center justify-center text-white">
+                    <ShoppingBag
+                      className={`w-4 h-4 md:w-5 md:h-5 text-white stroke-[2.2] transition-transform duration-200 ${
+                        isFloatingGlowing ? "scale-110" : "group-hover:scale-105"
+                      }`}
+                    />
+                    <span className="text-[10px] md:text-[11px] font-bold leading-none mt-1 whitespace-nowrap tabular-nums">
+                      {formatSize(String(summary.totalItems))} টি পণ্য
+                    </span>
+                  </div>
+                  <div className="bg-white dark:bg-zinc-900 w-full h-[24px] md:h-[28px] px-1.5 flex items-center justify-center border-t border-orange-200 dark:border-zinc-800">
+                    {isSummarySkeleton ? (
+                      <InlineSkeleton className="block h-3 w-12 rounded-sm" />
+                    ) : (
+                      <span
+                        className={`block text-[10px] md:text-[11px] font-black text-[#f26522] tracking-tight leading-none whitespace-nowrap tabular-nums transition-opacity duration-150 ${
+                          isSummaryDimmed ? "opacity-50" : "opacity-100"
+                        }`}
+                      >
+                        {formatPrice(drawerPayableTotal)}
+                      </span>
+                    )}
+                  </div>
                 </div>
+
+                <style jsx>{`
+                  @keyframes honeyDropFall {
+                    0% {
+                      transform: translate(-50%, -44px) scale(0.75);
+                      opacity: 0;
+                    }
+                    20% {
+                      transform: translate(-50%, -32px) scale(1.05);
+                      opacity: 1;
+                    }
+                    78% {
+                      transform: translate(-50%, 0px) scale(0.95);
+                      opacity: 1;
+                    }
+                    100% {
+                      transform: translate(-50%, 10px) scale(0.3);
+                      opacity: 0;
+                    }
+                  }
+                  @keyframes honeySplashRing {
+                    0% {
+                      transform: translate(-50%, 0px) scale(0.55);
+                      opacity: 0;
+                    }
+                    65% {
+                      transform: translate(-50%, 0px) scale(0.75);
+                      opacity: 0;
+                    }
+                    78% {
+                      transform: translate(-50%, 0px) scale(0.95);
+                      opacity: 0.9;
+                    }
+                    100% {
+                      transform: translate(-50%, 0px) scale(1.55);
+                      opacity: 0;
+                    }
+                  }
+                  @keyframes honeyDeltaFloat {
+                    0% {
+                      transform: translateY(6px) scale(0.8);
+                      opacity: 0;
+                    }
+                    25% {
+                      transform: translateY(-2px) scale(1.05);
+                      opacity: 1;
+                    }
+                    100% {
+                      transform: translateY(-20px) scale(0.95);
+                      opacity: 0;
+                    }
+                  }
+                  .honey-drop-fall {
+                    animation: honeyDropFall 430ms cubic-bezier(0.55, 0.05, 0.85, 0.35) forwards;
+                  }
+                  .honey-splash-ring {
+                    animation: honeySplashRing 480ms ease-out forwards;
+                  }
+                  .honey-delta-float {
+                    animation: honeyDeltaFloat 500ms ease-out forwards;
+                  }
+                `}</style>
               </button>
             )}
 
@@ -300,7 +457,7 @@ export default function CartDropdown() {
                           >
                             {item.thumbnail ? (
                               <img
-                                src={item.thumbnail}
+                                src={optimizeCloudinaryUrl(item.thumbnail, 180)}
                                 alt={item.title}
                                 className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-200"
                               />

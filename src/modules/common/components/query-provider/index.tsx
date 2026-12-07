@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { useState } from "react"
+import { UIProvider } from "@lib/context/ui-context"
 
 export default function QueryProvider({
   children,
@@ -24,7 +25,7 @@ export default function QueryProvider({
 
   return (
     <QueryClientProvider client={queryClient}>
-      {children}
+      <UIProvider>{children}</UIProvider>
     </QueryClientProvider>
   )
 }

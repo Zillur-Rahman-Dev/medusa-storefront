@@ -53,7 +53,7 @@ export default function PreviewAddToCart({
       price: price || 750,
       thumbnail: resolvedThumbnail,
       handle: productHandle,
-      openDrawer: true,
+      openDrawer: false,
     })
   }
 

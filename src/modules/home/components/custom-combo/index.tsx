@@ -14,10 +14,10 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react"
-import { formatPrice } from "@lib/util/money"
+import { formatPrice, toBengaliDigits } from "@lib/util/money"
 import { useCart } from "@lib/hooks/use-cart"
-import { toBengaliDigits } from "@lib/util/combo-helpers"
 import { HoneyProductItem } from "@modules/products/components/honey-product-card"
+import { FALLBACK_HONEY_IMAGE, optimizeCloudinaryUrl } from "@lib/util/media-helpers"
 
 export type CustomComboProps = {
   products?: HoneyProductItem[]
@@ -31,9 +31,6 @@ export type CustomComboProps = {
   promoCode?: string
   isAutomatic?: boolean
 }
-
-const FALLBACK_IMAGE =
-  "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795881532/873ab9f0-00b1-4ed3-ae37-38574e22f6fc_imgi_25_3e07f559-54e0-48fc-853c-c0cb6a5a87f1.webp.webp"
 
 export default function CustomCombo({
   products = [],
@@ -143,7 +140,7 @@ export default function CustomCombo({
             thumbnail: it.thumbnail,
             handle: it.handle,
           })),
-        { promoCode, isAutomatic, openDrawer: true }
+        { promoCode, isAutomatic, openDrawer: false }
       )
 
       setIsAdded(true)
@@ -252,7 +249,7 @@ export default function CustomCombo({
                         </button>
                         <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-md bg-zinc-50 dark:bg-zinc-800 p-0.5 flex items-center justify-center shrink-0">
                           <img
-                            src={jar.thumbnail || FALLBACK_IMAGE}
+                            src={optimizeCloudinaryUrl(jar.thumbnail || FALLBACK_HONEY_IMAGE, 160)}
                             alt={jar.title}
                             className="w-full h-full object-contain"
                           />
@@ -452,7 +449,7 @@ export default function CustomCombo({
                     {/* Small Image */}
                     <div className="w-full h-[72px] sm:h-[82px] mb-1.5 rounded-lg bg-white dark:bg-zinc-800 p-1.5 flex items-center justify-center overflow-hidden border border-zinc-100 dark:border-zinc-700/60 shrink-0">
                       <img
-                        src={prod.thumbnail || FALLBACK_IMAGE}
+                        src={optimizeCloudinaryUrl(prod.thumbnail || FALLBACK_HONEY_IMAGE, 240)}
                         alt={prod.title}
                         loading="lazy"
                         className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"

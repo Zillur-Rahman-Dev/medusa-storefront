@@ -27,27 +27,26 @@ type CountrySelectProps = {
 }
 
 const CountrySelect = ({ toggleState, regions }: CountrySelectProps) => {
-  const [current, setCurrent] = useState<
-    | { country: string | undefined; region: string; label: string | undefined }
-    | undefined
-  >(undefined)
+  const [current, setCurrent] = useState<CountryOption | undefined>(undefined)
 
   const { countryCode } = useParams()
   const currentPath = usePathname().split(`/${countryCode}`)[1]
 
   const { state, close } = toggleState
 
-  const options = useMemo(() => {
-    return regions
-      ?.map((r) => {
-        return r.countries?.map((c) => ({
-          country: c.iso_2,
-          region: r.id,
-          label: c.display_name,
-        }))
-      })
-      .flat()
-      .sort((a, b) => (a?.label ?? "").localeCompare(b?.label ?? ""))
+  const options = useMemo<CountryOption[]>(() => {
+    return (
+      regions
+        ?.flatMap((r) =>
+          (r.countries ?? []).map((c) => ({
+            country: c.iso_2 ?? "",
+            region: r.id,
+            label: c.display_name ?? "",
+          }))
+        )
+        .filter((o): o is CountryOption => Boolean(o.country && o.label))
+        .sort((a, b) => a.label.localeCompare(b.label)) ?? []
+    )
   }, [regions])
 
   useEffect(() => {

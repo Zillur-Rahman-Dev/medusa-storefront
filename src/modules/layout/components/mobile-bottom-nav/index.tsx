@@ -4,17 +4,17 @@ import { Home, ShoppingBag, Search, User } from "lucide-react"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import React from "react"
 import { useCart } from "@lib/hooks/use-cart"
+import { useUI } from "@lib/context/ui-context"
 import { formatSize } from "@lib/util/money"
 
 export default function MobileBottomNav() {
   const { summary, openDrawer } = useCart()
+  const { toggleMobileSearch } = useUI()
   const cartCount = summary.totalItems
 
   const handleSearchClick = (e: React.MouseEvent) => {
     e.preventDefault()
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("toggle-mobile-search"))
-    }
+    toggleMobileSearch()
   }
 
   const handleCartClick = (e: React.MouseEvent) => {

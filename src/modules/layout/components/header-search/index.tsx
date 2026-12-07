@@ -4,8 +4,9 @@ import React, { useState, useEffect, useRef, useMemo } from "react"
 import { Search, X, ArrowRight, Loader2 } from "lucide-react"
 import { useRouter, useParams } from "next/navigation"
 import Image from "next/image"
-import Link from "next/link"
+import { useQuery } from "@tanstack/react-query"
 import { formatPrice, formatSize } from "@lib/util/money"
+import { optimizeCloudinaryUrl } from "@lib/util/media-helpers"
 
 type SearchItem = {
   id: string
@@ -17,41 +18,33 @@ type SearchItem = {
   categories?: string[]
 }
 
-// Module-level in-memory cache so products are fetched only once per browser session
-let cachedProducts: SearchItem[] | null = null
+export const SEARCH_PRODUCTS_QUERY_KEY = ["search-products"] as const
+
+async function fetchSearchProducts(): Promise<SearchItem[]> {
+  const res = await fetch("/api/search-products")
+  if (!res.ok) return []
+  const data = await res.json()
+  return Array.isArray(data?.products) ? data.products : []
+}
 
 export default function HeaderSearch() {
   const [query, setQuery] = useState("")
   const [isOpen, setIsOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
-  const [products, setProducts] = useState<SearchItem[]>(cachedProducts || [])
+  const [isActivated, setIsActivated] = useState(false)
 
   const containerRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
   const params = useParams()
   const countryCode = (params?.countryCode as string) || "bd"
 
-  // Pre-fetch search products on focus
-  const loadProducts = async () => {
-    if (cachedProducts && cachedProducts.length > 0) {
-      setProducts(cachedProducts)
-      return
-    }
-
-    try {
-      setIsLoading(true)
-      const res = await fetch("/api/search-products")
-      const data = await res.json()
-      if (data?.products) {
-        cachedProducts = data.products
-        setProducts(data.products)
-      }
-    } catch (err) {
-      console.error("Search prefetch error:", err)
-    } finally {
-      setIsLoading(false)
-    }
-  }
+  // Shared TanStack Query cache across Desktop & Mobile search bars (staleTime: 2m)
+  const { data: products = [], isFetching: isLoading } = useQuery<SearchItem[]>({
+    queryKey: SEARCH_PRODUCTS_QUERY_KEY,
+    queryFn: fetchSearchProducts,
+    staleTime: 2 * 60 * 1000,
+    enabled: isActivated || isOpen,
+    refetchOnWindowFocus: false,
+  })
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -108,13 +101,13 @@ export default function HeaderSearch() {
           type="text"
           value={query}
           onFocus={() => {
-            loadProducts()
+            if (!isActivated) setIsActivated(true)
             if (query.trim()) setIsOpen(true)
           }}
           onChange={(e) => {
             setQuery(e.target.value)
+            if (!isActivated) setIsActivated(true)
             if (!isOpen) setIsOpen(true)
-            if (!cachedProducts) loadProducts()
           }}
           placeholder="খাঁটি মধু খুঁজুন..."
           className="w-full pl-3.5 pr-20 py-1.5 rounded-full text-xs sm:text-sm bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-1.5 focus:ring-emerald-600 focus:bg-white dark:focus:bg-zinc-950 transition-all shadow-inner"
@@ -169,9 +162,10 @@ export default function HeaderSearch() {
                   <div className="w-11 h-11 rounded-lg bg-zinc-100 dark:bg-zinc-800 shrink-0 overflow-hidden relative border border-zinc-200/60 dark:border-zinc-700/60">
                     {product.thumbnail ? (
                       <Image
-                        src={product.thumbnail}
+                        src={optimizeCloudinaryUrl(product.thumbnail, 160)}
                         alt={product.title}
                         fill
+                        unoptimized
                         className="object-contain p-1"
                       />
                     ) : (

@@ -1,14 +1,15 @@
 "use client"
 
-import { setShippingMethod, submitOneStepOrder } from "@lib/data/cart"
+import { submitOneStepOrder } from "@lib/data/cart"
+import { useCheckoutCart } from "@lib/hooks/use-checkout-cart"
 import { convertToLocale } from "@lib/util/money"
-import { CheckCircleSolid, Loader } from "@medusajs/icons"
+import { Loader } from "@medusajs/icons"
 import { HttpTypes } from "@medusajs/types"
-import { Container, Heading, Text, clx } from "@medusajs/ui"
+import { Container, Heading, clx } from "@medusajs/ui"
 import Input from "@modules/common/components/input"
 import MedusaRadio from "@modules/common/components/radio"
 import { mapKeys } from "lodash"
-import React, { useActionState, useEffect, useMemo, useState, useTransition } from "react"
+import React, { useActionState, useEffect, useMemo, useState } from "react"
 import AddressSelect from "../address-select"
 
 type OneStepCheckoutProps = {
@@ -22,29 +23,17 @@ const OneStepCheckout: React.FC<OneStepCheckoutProps> = ({
   cart,
   customer,
   shippingMethods,
-  paymentMethods,
 }) => {
   const [errorMessage, formAction, isPending] = useActionState(
     submitOneStepOrder,
     null
   )
 
-  const [isUpdatingShipping, startShippingTransition] = useTransition()
-  const [isPromoBusy, setIsPromoBusy] = useState(false)
-
-  // Listen to promo processing state from DiscountCode component
-  useEffect(() => {
-    const handlePromoBusy = (e: Event) => {
-      const detail = (e as CustomEvent).detail
-      if (typeof detail?.busy === "boolean") {
-        setIsPromoBusy(detail.busy)
-      }
-    }
-    window.addEventListener("checkout:promo-busy", handlePromoBusy)
-    return () => {
-      window.removeEventListener("checkout:promo-busy", handlePromoBusy)
-    }
-  }, [])
+  const {
+    isCheckoutBusy,
+    isShippingMutating,
+    selectShippingMethod,
+  } = useCheckoutCart(cart)
 
   // Find existing or default shipping option
   const defaultShippingId =
@@ -78,19 +67,14 @@ const OneStepCheckout: React.FC<OneStepCheckoutProps> = ({
 
   // Ensure initial shipping method is synced on backend if not set yet
   useEffect(() => {
-    if (defaultShippingId && cart.shipping_methods?.length === 0) {
-      startShippingTransition(async () => {
-        try {
-          await setShippingMethod({
-            cartId: cart.id,
-            shippingMethodId: defaultShippingId,
-          })
-        } catch (e) {
-          // ignore silent init error
-        }
-      })
+    if (
+      defaultShippingId &&
+      !defaultShippingId.startsWith("so_dhaka") &&
+      cart.shipping_methods?.length === 0
+    ) {
+      void selectShippingMethod(cart.id, defaultShippingId).catch(() => {})
     }
-  }, [defaultShippingId, cart.shipping_methods?.length, cart.id])
+  }, [defaultShippingId, cart.shipping_methods?.length, cart.id, selectShippingMethod])
 
   const countriesInRegion = useMemo(
     () => cart?.region?.countries?.map((c) => c.iso_2),
@@ -136,23 +120,11 @@ const OneStepCheckout: React.FC<OneStepCheckoutProps> = ({
 
   const handleShippingChange = (id: string) => {
     setSelectedShippingId(id)
-    const matched = availableMethods.find((m) => m.id === id)
-    const amount = matched?.amount ?? (id.includes("outside") ? 120 : 60)
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("checkout:shipping-changed", { detail: { id, amount } })
-      )
-    }
-    startShippingTransition(async () => {
-      try {
-        await setShippingMethod({
-          cartId: cart.id,
-          shippingMethodId: id,
-        })
-      } catch (err) {
+    if (!id.startsWith("so_dhaka")) {
+      void selectShippingMethod(cart.id, id).catch((err) => {
         console.error("Failed to update shipping method", err)
-      }
-    })
+      })
+    }
   }
 
   const fallbackMethods: HttpTypes.StoreCartShippingOption[] = useMemo(
@@ -177,14 +149,14 @@ const OneStepCheckout: React.FC<OneStepCheckoutProps> = ({
     shippingMethods && shippingMethods.length > 0 ? shippingMethods : fallbackMethods
 
   const cleanMethods = availableMethods.filter(
-    (sm) => sm.service_zone?.fulfillment_set?.type !== "pickup"
+    (sm) => (sm as any).service_zone?.fulfillment_set?.type !== "pickup"
   )
 
   return (
     <form
       action={formAction}
       onSubmit={(e) => {
-        if (isPromoBusy) {
+        if (isCheckoutBusy) {
           e.preventDefault()
         }
       }}
@@ -227,7 +199,7 @@ const OneStepCheckout: React.FC<OneStepCheckoutProps> = ({
                     city: formData.city,
                   },
                   (_, k) => k
-                ) as HttpTypes.StoreCartAddress
+                ) as unknown as HttpTypes.StoreCartAddress
               }
               onSelect={handleSavedAddressSelect}
             />
@@ -319,7 +291,7 @@ const OneStepCheckout: React.FC<OneStepCheckoutProps> = ({
               </p>
             </div>
           </div>
-          {isUpdatingShipping && (
+          {isShippingMutating && (
             <span className="text-xs text-amber-700 bg-amber-100/70 px-2.5 py-1 rounded-full flex items-center gap-1.5 animate-pulse font-medium">
               <Loader className="animate-spin w-3.5 h-3.5" />
               হিসেব হচ্ছে...
@@ -427,16 +399,16 @@ const OneStepCheckout: React.FC<OneStepCheckoutProps> = ({
         {/* The Action Button with strictly requested text */}
         <button
           type="submit"
-          disabled={isPending || isPromoBusy}
+          disabled={isPending || isCheckoutBusy}
           data-testid="submit-order-button"
           className={clx(
             "w-full py-3.5 sm:py-4 px-6 rounded-xl font-bold text-base sm:text-lg text-white shadow-md transition-all duration-300 flex items-center justify-center gap-2.5 select-none",
             {
               "bg-amber-600 hover:bg-amber-700 active:scale-[0.99] cursor-pointer hover:shadow-lg":
-                !isPending && !isPromoBusy,
+                !isPending && !isCheckoutBusy,
               "bg-amber-400 cursor-not-allowed opacity-80": isPending,
               "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 cursor-not-allowed shadow-none border border-zinc-200 dark:border-zinc-700":
-                isPromoBusy && !isPending,
+                isCheckoutBusy && !isPending,
             }
           )}
         >

@@ -1,5 +1,6 @@
 import React from "react"
 import { Star } from "lucide-react"
+import { optimizeCloudinaryUrl } from "@lib/util/media-helpers"
 import { ReviewItem } from "../types"
 
 type ReviewCardProps = {
@@ -41,7 +42,7 @@ export default function ReviewCard({ review }: ReviewCardProps) {
             {/* Avatar */}
             {review.avatarUrl ? (
               <img
-                src={review.avatarUrl}
+                src={optimizeCloudinaryUrl(review.avatarUrl, 120)}
                 alt={review.name}
                 className="w-10 h-10 rounded-full object-cover border border-amber-300/80 dark:border-amber-700 shadow-xs shrink-0"
               />
@@ -93,7 +94,7 @@ export default function ReviewCard({ review }: ReviewCardProps) {
             <div className="flex items-center gap-2 mb-1">
               {review.adminReply.avatarUrl ? (
                 <img
-                  src={review.adminReply.avatarUrl}
+                  src={optimizeCloudinaryUrl(review.adminReply.avatarUrl, 80)}
                   alt={review.adminReply.author}
                   className="w-5 h-5 rounded-full object-cover border border-amber-400 shrink-0"
                 />

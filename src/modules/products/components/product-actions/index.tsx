@@ -14,7 +14,7 @@ import { t } from "@lib/locales"
 import { ShoppingBag, Truck, PhoneCall, ShieldCheck, RefreshCw, Star, CheckCircle, Loader2, Package, MessageCircle, ShoppingCart } from "lucide-react"
 import { useCartItem } from "@lib/hooks/use-cart-item"
 import { useCart } from "@lib/hooks/use-cart"
-import { formatSize } from "@lib/util/money"
+import { formatSize, formatSizeInBengali } from "@lib/util/money"
 
 type ProductActionsProps = {
   product: HttpTypes.StoreProduct
@@ -31,19 +31,6 @@ const optionsAsKeymap = (
     acc[varopt.option_id] = varopt.value
     return acc
   }, {})
-}
-
-const formatSizeInBengali = (sizeStr: string = "") => {
-  const bnDigits: Record<string, string> = {
-    "0": "০", "1": "১", "2": "২", "3": "৩", "4": "৪",
-    "5": "৫", "6": "৬", "7": "৭", "8": "৮", "9": "৯",
-  }
-  let converted = sizeStr.replace(/\d/g, (d) => bnDigits[d] || d)
-  converted = converted
-    .replace(/kg/gi, " কেজি")
-    .replace(/\b(gm|g)\b/gi, " গ্রাম")
-    .trim()
-  return converted
 }
 
 export default function ProductActions({
@@ -163,7 +150,7 @@ export default function ProductActions({
       price: rawPrice,
       thumbnail: product.thumbnail || product.images?.[0]?.url,
       handle: product.handle,
-      openDrawer: true,
+      openDrawer: false,
     })
   }
 

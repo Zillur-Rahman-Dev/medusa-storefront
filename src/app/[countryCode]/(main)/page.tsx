@@ -25,8 +25,11 @@ import { mapMedusaProductToHoneyItem } from "@lib/util/honey-product"
 import {
   classifyComboPromotion,
   ComboKind,
+  PromotionScheduleInfo,
   extractPromoTargetProductIds,
   getComboSelectionCount,
+  resolveFreeShippingCoverage,
+  resolvePromotionSchedule,
   resolveRuleProducts,
   toBengaliDigits,
 } from "@lib/util/combo-helpers"
@@ -115,6 +118,7 @@ type ResolvedComboProps = {
   discountValue: number
   boxSize: number
   order: number
+  schedule: PromotionScheduleInfo
 }
 
 function resolvePromotionSectionData(
@@ -191,6 +195,7 @@ function resolvePromotionSectionData(
       discountValue: promo.application_method?.value ?? 100,
       boxSize: buyQuantity + getQuantity,
       order: Number(meta.order ?? 99),
+      schedule: resolvePromotionSchedule(promo),
     }
   }
 
@@ -273,6 +278,7 @@ function resolvePromotionSectionData(
     discountValue,
     boxSize,
     order: Number(meta.order ?? 99),
+    schedule: resolvePromotionSchedule(promo),
   }
 }
 
@@ -289,6 +295,10 @@ export default async function Home() {
   const comboOfferSections: ResolvedComboProps[] = []
   const customComboSections: ResolvedComboProps[] = []
   const buyXGetYSections: ResolvedComboProps[] = []
+  let freeShippingCoverage = {
+    hasGlobalFreeShipping: false,
+    productIds: [] as string[],
+  }
 
   try {
     const [productsRes, categoriesRes, collectionsRes, promotionsRes] =
@@ -441,6 +451,11 @@ export default async function Home() {
 
       // Dynamic Promotion Combos ('combo_offer', 'custom_combo', and 'buy_x_get_y')
       if (livePromotions && livePromotions.length > 0) {
+        freeShippingCoverage = resolveFreeShippingCoverage(
+          livePromotions,
+          allRawProducts
+        )
+
         for (const promo of livePromotions) {
           const kind = classifyComboPromotion(promo)
           if (!kind) continue
@@ -451,6 +466,7 @@ export default async function Home() {
             kind
           )
           if (resolved.products.length === 0) continue
+          if (resolved.schedule.status === "expired") continue
 
           if (kind === "buy_x_get_y") {
             buyXGetYSections.push(resolved)
@@ -582,6 +598,9 @@ export default async function Home() {
               freeGiftNote={bxgy.freeGiftNote}
               promoCode={bxgy.promoCode}
               isAutomatic={bxgy.isAutomatic}
+              schedule={bxgy.schedule}
+              freeShippingProductIds={freeShippingCoverage.productIds}
+              hasGlobalFreeShipping={freeShippingCoverage.hasGlobalFreeShipping}
             />
           ))}
         </React.Fragment>

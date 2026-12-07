@@ -5,6 +5,14 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import { HttpTypes } from "@medusajs/types"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 
+import {
+  FALLBACK_CATEGORY_IMAGES,
+  FALLBACK_HONEY_IMAGE,
+  KNOWN_HONEY_IMAGES,
+  isGenericDuplicatePlaceholder,
+  optimizeCloudinaryUrl,
+} from "@lib/util/media-helpers"
+
 interface FeaturedCategoriesProps {
   categories?: HttpTypes.StoreProductCategory[]
   title?: string
@@ -16,43 +24,6 @@ type CategoryItem = {
   handle: string
   image?: string | null
   order: number
-}
-
-// Known real product images matching Medusa handles (so each category gets its distinct product shot)
-const KNOWN_HONEY_IMAGES: Record<string, string> = {
-  "mustard-flower-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795879514/5f261e6a-31ad-4ff4-a343-8a2eb2db1cf7_imgi_197_mustard_flower_honey_500gm_with_bowl_cd40e613-2dfd-486c-be53-a351131d0d0e.webp.webp",
-  "sundarban-kholisha-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795881532/873ab9f0-00b1-4ed3-ae37-38574e22f6fc_imgi_25_3e07f559-54e0-48fc-853c-c0cb6a5a87f1.webp.webp",
-  "black-seed-flower-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795879779/2bc05d3b-06b5-44f7-bcf3-cefbf3b0493d_imgi_186_4452-acure-blackseed-honey-500-gram.webp.webp",
-  "lychee-flower-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795880029/e30e418d-54d3-483d-9213-88c3354896d2_imgi_149_golden-honey-glows-inside-decorative-glass-jar-shaped-like-beehive-with-shiny-gold-lid-isolated-black-backgr.jpg.jpg",
-  "wild-hill-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795880439/be0216e4-b227-4f0f-a8ec-959582399c3e_imgi_166_minimal-honey-jar-isolated-white-background-simple-glass-jar-filled-honey-isolated-white-clean-food-c.jpg.jpg",
-  "plum-babool-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795881978/6948544d-237e-4c91-85ba-7f1961b9e03e_imgi_35_ece6a497-831b-42d6-b8d2-788752aeb4a4.webp.webp",
-  "sunflower-flaxseed-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795880963/91f33563-9a9d-4c95-8fe4-fbb54e8cbd78_imgi_142_glass-jar-filled-with-go.jpg.jpg",
-  "sundarban-wild-forest-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795881783/6fe9e769-8e42-4dd7-9458-8cb3143ef424_imgi_30_b6e44c1f-58e4-42b9-aae6-b7b0db02efdc.webp.webp",
-}
-
-const FALLBACK_CATEGORY_IMAGES: Record<string, string> = {
-  "natural-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795879514/5f261e6a-31ad-4ff4-a343-8a2eb2db1cf7_imgi_197_mustard_flower_honey_500gm_with_bowl_cd40e613-2dfd-486c-be53-a351131d0d0e.webp.webp",
-  "sundarban-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795881532/873ab9f0-00b1-4ed3-ae37-38574e22f6fc_imgi_25_3e07f559-54e0-48fc-853c-c0cb6a5a87f1.webp.webp",
-  "flower-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795879779/2bc05d3b-06b5-44f7-bcf3-cefbf3b0493d_imgi_186_4452-acure-blackseed-honey-500-gram.webp.webp",
-  "wild-hill-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795880439/be0216e4-b227-4f0f-a8ec-959582399c3e_imgi_166_minimal-honey-jar-isolated-white-background-simple-glass-jar-filled-honey-isolated-white-clean-food-c.jpg.jpg",
-}
-
-// Detect duplicate placeholder jar that was copied across all categories previously
-const isGenericDuplicatePlaceholder = (url?: string | null) => {
-  if (!url) return true
-  return String(url).includes("6dede465-ef92-4650-b225-4bbf1b0d946f")
 }
 
 export default function FeaturedCategories({
@@ -78,15 +49,20 @@ export default function FeaturedCategories({
       c.metadata?.category_section_title ||
       c.metadata?.section_heading
   )
-  const resolvedTitle =
-    (title && title.trim().length > 0 && title.trim()) ||
-    (metaSectionTitle?.metadata?.category_section_title &&
-      String(metaSectionTitle.metadata.category_section_title).trim()) ||
-    (metaSectionTitle?.metadata?.section_title &&
-      String(metaSectionTitle.metadata.section_title).trim()) ||
-    (metaSectionTitle?.metadata?.categories_title &&
-      String(metaSectionTitle.metadata.categories_title).trim()) ||
-    "জনপ্রিয় ক্যাটাগরি"
+  const resolvedTitle: string = (() => {
+    const candidates = [
+      title,
+      metaSectionTitle?.metadata?.category_section_title,
+      metaSectionTitle?.metadata?.section_title,
+      metaSectionTitle?.metadata?.categories_title,
+    ]
+    for (const c of candidates) {
+      if (typeof c === "string" && c.trim().length > 0) {
+        return c.trim()
+      }
+    }
+    return "জনপ্রিয় ক্যাটাগরি"
+  })()
 
   const displayList: CategoryItem[] = categories
     .filter((cat) => {
@@ -139,11 +115,12 @@ export default function FeaturedCategories({
       // 3. Fallback: Category-specific distinct image
       const fallbackImg = FALLBACK_CATEGORY_IMAGES[cat.handle] || KNOWN_HONEY_IMAGES[cat.handle]
 
-      const image =
+      const rawImage =
         customMetaImage ||
         firstProductImg ||
         fallbackImg ||
-        "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795881532/873ab9f0-00b1-4ed3-ae37-38574e22f6fc_imgi_25_3e07f559-54e0-48fc-853c-c0cb6a5a87f1.webp.webp"
+        FALLBACK_HONEY_IMAGE
+      const image = optimizeCloudinaryUrl(rawImage, 320)
 
       const order = Number(meta.order ?? meta.rank ?? cat.rank ?? 99)
 

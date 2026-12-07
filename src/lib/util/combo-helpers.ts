@@ -1,23 +1,6 @@
 import type { StorePromotion } from "@lib/data/promotions"
 import type { HoneyProductItem } from "@modules/products/components/honey-product-card"
-
-const BN_DIGITS: Record<string, string> = {
-  "0": "০",
-  "1": "১",
-  "2": "২",
-  "3": "৩",
-  "4": "৪",
-  "5": "৫",
-  "6": "৬",
-  "7": "৭",
-  "8": "৮",
-  "9": "৯",
-}
-
-/** Converts ASCII digits in a string or number to Bengali numerals. */
-export function toBengaliDigits(value: number | string): string {
-  return String(value).replace(/[0-9]/g, (d) => BN_DIGITS[d] || d)
-}
+export { toBengaliDigits } from "@lib/util/money"
 
 export type ComboKind = "combo_offer" | "custom_combo" | "buy_x_get_y"
 
@@ -189,4 +172,249 @@ export function countMatchingPromoCartQuantity(
       item?.variant?.product?.id
     return pid && targetIds.includes(pid) ? sum + qty : sum
   }, 0)
+}
+
+export type PromotionScheduleInfo = {
+  mode: "always" | "scheduled" | "weekly"
+  status: "active" | "coming_soon" | "expired"
+  startsAt?: string | null
+  endsAt?: string | null
+  weeklyDays?: number[]
+  activeDaysLabel?: string
+}
+
+const DAY_NAME_TO_INDEX: Record<string, number> = {
+  "0": 0, sun: 0, sunday: 0, রবিবার: 0, রবি: 0,
+  "1": 1, mon: 1, monday: 1, সোমবার: 1, সোম: 1,
+  "2": 2, tue: 2, tues: 2, tuesday: 2, মঙ্গলবার: 2, মঙ্গল: 2,
+  "3": 3, wed: 3, wednesday: 3, বুধবার: 3, বুধ: 3,
+  "4": 4, thu: 4, thur: 4, thurs: 4, thursday: 4, বৃহস্পতিবার: 4, বৃহস্পতি: 4,
+  "5": 5, fri: 5, friday: 5, শুক্রবার: 5, শুক্র: 5,
+  "6": 6, sat: 6, saturday: 6, শনিবার: 6, শনি: 6,
+}
+
+const BENGALI_WEEKDAY_NAMES: Record<number, string> = {
+  0: "রবিবার",
+  1: "সোমবার",
+  2: "মঙ্গলবার",
+  3: "বুধবার",
+  4: "বৃহস্পতিবার",
+  5: "শুক্রবার",
+  6: "শনিবার",
+}
+
+const BDT_OFFSET_MS = 6 * 60 * 60 * 1000
+
+function parseWeeklyDays(raw: unknown): number[] {
+  if (!raw) return []
+  const tokens = Array.isArray(raw)
+    ? raw.map((v) => String(v))
+    : String(raw).split(/[,|;\s]+/)
+  const days: number[] = []
+  for (const token of tokens) {
+    const clean = token.trim().toLowerCase()
+    if (!clean) continue
+    const idx = DAY_NAME_TO_INDEX[clean]
+    if (typeof idx === "number" && !days.includes(idx)) {
+      days.push(idx)
+    }
+  }
+  return days.sort((a, b) => a - b)
+}
+
+function formatBengaliDayList(days: number[]): string {
+  const names = days.map((d) => BENGALI_WEEKDAY_NAMES[d]).filter(Boolean)
+  if (names.length === 0) return ""
+  if (names.length === 1) return `প্রতি ${names[0]}`
+  return `প্রতি ${names.slice(0, -1).join(", ")} ও ${names[names.length - 1]}`
+}
+
+/**
+ * Resolves campaign / weekly schedule status for a promotion using Bangladesh time (UTC+6).
+ * Supports `campaign.starts_at`/`ends_at` as well as `metadata.weekly_days` (e.g. "thursday,friday").
+ */
+export function resolvePromotionSchedule(
+  promo?: StorePromotion | null,
+  nowMs: number = Date.now()
+): PromotionScheduleInfo {
+  if (!promo) return { mode: "always", status: "active" }
+
+  const meta = (promo.metadata || {}) as Record<string, any>
+  const rawStartsAt = promo.campaign?.starts_at || meta.campaign_starts_at || meta.starts_at || null
+  const rawEndsAt = promo.campaign?.ends_at || meta.campaign_ends_at || meta.ends_at || null
+  const startsMs = rawStartsAt ? new Date(rawStartsAt).getTime() : null
+  const endsMs = rawEndsAt ? new Date(rawEndsAt).getTime() : null
+
+  if (endsMs && !isNaN(endsMs) && nowMs > endsMs) {
+    return {
+      mode: "scheduled",
+      status: "expired",
+      startsAt: rawStartsAt,
+      endsAt: rawEndsAt,
+    }
+  }
+
+  if (startsMs && !isNaN(startsMs) && nowMs < startsMs) {
+    return {
+      mode: "scheduled",
+      status: "coming_soon",
+      startsAt: rawStartsAt,
+      endsAt: rawEndsAt,
+    }
+  }
+
+  const weeklyDays = parseWeeklyDays(
+    meta.weekly_days ?? meta.offer_days ?? meta.campaign_days ?? meta.active_days
+  )
+
+  if (weeklyDays.length > 0 && weeklyDays.length < 7) {
+    const bdtNow = new Date(nowMs + BDT_OFFSET_MS)
+    const today = bdtNow.getUTCDay()
+    const y = bdtNow.getUTCFullYear()
+    const m = bdtNow.getUTCMonth()
+    const d = bdtNow.getUTCDate()
+    const activeDaysLabel = formatBengaliDayList(weeklyDays)
+
+    if (weeklyDays.includes(today)) {
+      let endOffsetDays = 0
+      while (
+        endOffsetDays < 6 &&
+        weeklyDays.includes((today + endOffsetDays + 1) % 7)
+      ) {
+        endOffsetDays += 1
+      }
+      const windowEndMs =
+        Date.UTC(y, m, d + endOffsetDays, 23, 59, 59, 999) - BDT_OFFSET_MS
+      const cappedEndMs =
+        endsMs && !isNaN(endsMs) ? Math.min(windowEndMs, endsMs) : windowEndMs
+      return {
+        mode: "weekly",
+        status: "active",
+        endsAt: new Date(cappedEndMs).toISOString(),
+        weeklyDays,
+        activeDaysLabel,
+      }
+    }
+
+    let daysUntil = 1
+    while (daysUntil <= 7 && !weeklyDays.includes((today + daysUntil) % 7)) {
+      daysUntil += 1
+    }
+    const nextStartMs =
+      Date.UTC(y, m, d + daysUntil, 0, 0, 0, 0) - BDT_OFFSET_MS
+    if (endsMs && !isNaN(endsMs) && nextStartMs > endsMs) {
+      return { mode: "weekly", status: "expired", weeklyDays, activeDaysLabel }
+    }
+    return {
+      mode: "weekly",
+      status: "coming_soon",
+      startsAt: new Date(nextStartMs).toISOString(),
+      weeklyDays,
+      activeDaysLabel,
+    }
+  }
+
+  const requireSchedule =
+    meta.require_schedule === true ||
+    meta.require_schedule === "true" ||
+    meta.require_campaign_time === true ||
+    meta.require_campaign_time === "true"
+
+  if (rawStartsAt || rawEndsAt) {
+    return {
+      mode: "scheduled",
+      status: "active",
+      startsAt: rawStartsAt,
+      endsAt: rawEndsAt,
+    }
+  }
+
+  if (requireSchedule) {
+    return { mode: "scheduled", status: "expired" }
+  }
+
+  return { mode: "always", status: "active" }
+}
+
+/**
+ * Detects which product IDs are covered by an active Medusa Free Shipping promotion.
+ */
+export function resolveFreeShippingCoverage(
+  promotions: StorePromotion[] = [],
+  rawProducts: Array<any> = [],
+  nowMs: number = Date.now()
+): { hasGlobalFreeShipping: boolean; productIds: string[] } {
+  const matchedProductIds = new Set<string>()
+  let hasGlobalFreeShipping = false
+
+  for (const promo of promotions) {
+    if (!promo) continue
+    if (promo.status && promo.status.toLowerCase() !== "active") continue
+    const meta = (promo.metadata || {}) as Record<string, any>
+    if (meta.active === false || meta.active === "false") continue
+
+    const isShippingTarget =
+      promo.application_method?.target_type === "shipping_methods"
+    const isFreeValue =
+      promo.application_method?.type === "percentage" &&
+      Number(promo.application_method?.value || 0) >= 100
+    const isFreeShippingPromo =
+      (isShippingTarget && isFreeValue) ||
+      meta.free_shipping === true ||
+      meta.free_shipping === "true"
+
+    if (!isFreeShippingPromo) continue
+
+    const schedule = resolvePromotionSchedule(promo, nowMs)
+    if (schedule.status !== "active") continue
+
+    const productRuleIds = [
+      ...extractRuleValues(promo.application_method?.buy_rules, "product"),
+      ...extractRuleValues(promo.application_method?.target_rules, "product"),
+      ...(Array.isArray(meta.product_ids) ? meta.product_ids.map(String) : []),
+      ...(Array.isArray(meta.free_shipping_product_ids)
+        ? meta.free_shipping_product_ids.map(String)
+        : []),
+    ]
+    const categoryRuleIds = [
+      ...extractRuleValues(promo.application_method?.buy_rules, "categor"),
+      ...extractRuleValues(promo.application_method?.target_rules, "categor"),
+    ]
+    const collectionRuleIds = [
+      ...extractRuleValues(promo.application_method?.buy_rules, "collection"),
+      ...extractRuleValues(promo.application_method?.target_rules, "collection"),
+    ]
+
+    if (
+      productRuleIds.length === 0 &&
+      categoryRuleIds.length === 0 &&
+      collectionRuleIds.length === 0
+    ) {
+      if (isShippingTarget && isFreeValue) {
+        hasGlobalFreeShipping = true
+      }
+      continue
+    }
+
+    productRuleIds.forEach((id) => matchedProductIds.add(id))
+
+    for (const prod of rawProducts) {
+      if (!prod?.id) continue
+      const inCat =
+        categoryRuleIds.length > 0 &&
+        prod.categories?.some((c: any) => categoryRuleIds.includes(c.id))
+      const inCol =
+        collectionRuleIds.length > 0 &&
+        prod.collection?.id &&
+        collectionRuleIds.includes(prod.collection.id)
+      if (inCat || inCol) {
+        matchedProductIds.add(prod.id)
+      }
+    }
+  }
+
+  return {
+    hasGlobalFreeShipping,
+    productIds: Array.from(matchedProductIds),
+  }
 }

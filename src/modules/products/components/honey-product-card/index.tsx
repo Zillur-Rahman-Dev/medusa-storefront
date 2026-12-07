@@ -9,6 +9,7 @@ import { formatPrice, formatSize } from "@lib/util/money"
 import { useCartItem } from "@lib/hooks/use-cart-item"
 import { useCart } from "@lib/hooks/use-cart"
 import { resolveCartItemImage } from "@lib/util/cart-helpers"
+import { optimizeCloudinaryUrl } from "@lib/util/media-helpers"
 
 const MAX_ITEM_QUANTITY = 20
 
@@ -66,7 +67,7 @@ export default function HoneyProductCard({
       originalPrice: product.regularPrice,
       thumbnail: resolvedThumbnail,
       handle: product.handle,
-      openDrawer: true,
+      openDrawer: false,
     })
   }
 
@@ -130,7 +131,7 @@ export default function HoneyProductCard({
         >
           {product.thumbnail ? (
             <Image
-              src={product.thumbnail}
+              src={optimizeCloudinaryUrl(product.thumbnail, 480)}
               alt={product.title}
               fill
               unoptimized

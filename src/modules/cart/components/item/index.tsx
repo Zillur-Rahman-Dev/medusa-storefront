@@ -6,6 +6,7 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import { useCart } from "@lib/hooks/use-cart"
 import { ConsolidatedCartItem, MAX_ITEM_QUANTITY } from "@lib/util/cart-helpers"
 import { formatPrice, formatSize } from "@lib/util/money"
+import { optimizeCloudinaryUrl } from "@lib/util/media-helpers"
 import {
   InlineSkeleton,
   ItemSavingsLine,
@@ -67,7 +68,7 @@ const Item = ({ item, type = "full" }: ItemProps) => {
         >
           {item.thumbnail ? (
             <img
-              src={item.thumbnail}
+              src={optimizeCloudinaryUrl(item.thumbnail, 180)}
               alt={item.title}
               className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-200"
             />
@@ -169,7 +170,7 @@ const Item = ({ item, type = "full" }: ItemProps) => {
           >
             {item.thumbnail ? (
               <img
-                src={item.thumbnail}
+                src={optimizeCloudinaryUrl(item.thumbnail, 180)}
                 alt={item.title}
                 className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-200"
               />

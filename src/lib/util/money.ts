@@ -21,6 +21,11 @@ const bnDigits: Record<string, string> = {
   "9": "৯",
 }
 
+/** Converts ASCII digits in a string or number to Bengali numerals. */
+export function toBengaliDigits(value: number | string): string {
+  return String(value).replace(/[0-9]/g, (d) => bnDigits[d] || d)
+}
+
 /**
  * Enterprise Dual-Mode Price Formatter with comma grouping
  * - bn: 1350 -> "৳১,৩৫০"
@@ -39,8 +44,7 @@ export function formatPrice(
     return `৳${enFormatted}`
   }
 
-  const bnFormatted = enFormatted.replace(/\d/g, (d) => bnDigits[d] || d)
-  return `৳${bnFormatted}`
+  return `৳${toBengaliDigits(enFormatted)}`
 }
 
 /**
@@ -62,7 +66,7 @@ export function formatSize(
       .trim()
   }
 
-  let converted = sizeStr.replace(/\d/g, (d) => bnDigits[d] || d)
+  let converted = toBengaliDigits(sizeStr)
   converted = converted
     .replace(/kg/gi, " কেজি")
     .replace(/\b(gm|g)\b/gi, " গ্রাম")
@@ -70,6 +74,9 @@ export function formatSize(
     .trim()
   return converted
 }
+
+export const formatSizeInBengali = (sizeStr: string = "") =>
+  formatSize(sizeStr, "bn")
 
 export const convertToLocale = ({
   amount,

@@ -1,29 +1,11 @@
 import { HttpTypes, StoreCartShippingOption } from "@medusajs/types"
+import {
+  KNOWN_HONEY_IMAGES,
+  resolveHoneyProductImage,
+} from "@lib/util/media-helpers"
 
+export { KNOWN_HONEY_IMAGES }
 export const MAX_ITEM_QUANTITY = 20
-
-export const KNOWN_HONEY_IMAGES: Record<string, string> = {
-  "sundarban-kholisha-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795881532/873ab9f0-00b1-4ed3-ae37-38574e22f6fc_imgi_25_3e07f559-54e0-48fc-853c-c0cb6a5a87f1.webp.webp",
-  "mustard-flower-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795879514/5f261e6a-31ad-4ff4-a343-8a2eb2db1cf7_imgi_197_mustard_flower_honey_500gm_with_bowl_cd40e613-2dfd-486c-be53-a351131d0d0e.webp.webp",
-  "sundarban-wild-forest-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795881783/6fe9e769-8e42-4dd7-9458-8cb3143ef424_imgi_30_b6e44c1f-58e4-42b9-aae6-b7b0db02efdc.webp.webp",
-  "black-seed-flower-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795879779/2bc05d3b-06b5-44f7-bcf3-cefbf3b0493d_imgi_186_4452-acure-blackseed-honey-500-gram.webp.webp",
-  "lychee-flower-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795880029/e30e418d-54d3-483d-9213-88c3354896d2_imgi_149_golden-honey-glows-inside-decorative-glass-jar-shaped-like-beehive-with-shiny-gold-lid-isolated-black-backgr.jpg.jpg",
-  "coriander-flower-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795880171/98e628c3-23f7-4058-96ff-e33d4ae170c6_imgi_130_61yxsdxcfil.jpg.jpg",
-  "wild-hill-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795880439/be0216e4-b227-4f0f-a8ec-959582399c3e_imgi_166_minimal-honey-jar-isolated-white-background-simple-glass-jar-filled-honey-isolated-white-clean-food-c.jpg.jpg",
-  "plum-babool-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795881978/6948544d-237e-4c91-85ba-7f1961b9e03e_imgi_35_ece6a497-831b-42d6-b8d2-788752aeb4a4.webp.webp",
-  "sunflower-flaxseed-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795880963/91f33563-9a9d-4c95-8fe4-fbb54e8cbd78_imgi_142_glass-jar-filled-with-go.jpg.jpg",
-  "multi-flower-wild-honey":
-    "https://res.cloudinary.com/dqseoiw8p/image/upload/v1795881325/eca145bb-e6a2-4feb-93d0-86c78f63ec5d_imgi_24_3c643e7e-85fa-4ebf-9a69-91a28f3496f0.webp.webp",
-}
 
 /** Resolves a displayable thumbnail URL for a cart item from Medusa fields or known fallbacks. */
 export function resolveCartItemImage(opts: {
@@ -33,54 +15,7 @@ export function resolveCartItemImage(opts: {
   handle?: string | null
   title?: string | null
 }): string | null {
-  if (
-    opts.thumbnail &&
-    typeof opts.thumbnail === "string" &&
-    (opts.thumbnail.startsWith("http") || opts.thumbnail.startsWith("/"))
-  ) {
-    return opts.thumbnail
-  }
-
-  if (opts.images && opts.images.length > 0 && opts.images[0]?.url) {
-    return opts.images[0].url
-  }
-
-  if (opts.metadata?.thumbnail && typeof opts.metadata.thumbnail === "string") {
-    return opts.metadata.thumbnail
-  }
-
-  const handle = opts.handle || ""
-  if (KNOWN_HONEY_IMAGES[handle]) {
-    return KNOWN_HONEY_IMAGES[handle]
-  }
-
-  const title = opts.title || ""
-  if (handle.includes("sundarban") || handle.includes("kholisha") || title.includes("খলিশা")) {
-    return KNOWN_HONEY_IMAGES["sundarban-kholisha-honey"]
-  }
-  if (handle.includes("wild-forest") || title.includes("বনমধু")) {
-    return KNOWN_HONEY_IMAGES["sundarban-wild-forest-honey"]
-  }
-  if (handle.includes("mustard") || handle.includes("sorisha") || title.includes("সরিষা")) {
-    return KNOWN_HONEY_IMAGES["mustard-flower-honey"]
-  }
-  if (handle.includes("black-seed") || handle.includes("kalijira") || title.includes("কালোজিরা")) {
-    return KNOWN_HONEY_IMAGES["black-seed-flower-honey"]
-  }
-  if (handle.includes("lychee") || title.includes("লিচু")) {
-    return KNOWN_HONEY_IMAGES["lychee-flower-honey"]
-  }
-  if (handle.includes("coriander") || title.includes("ধনে")) {
-    return KNOWN_HONEY_IMAGES["coriander-flower-honey"]
-  }
-  if (handle.includes("plum") || handle.includes("babool") || title.includes("কুল") || title.includes("বাবলা")) {
-    return KNOWN_HONEY_IMAGES["plum-babool-honey"]
-  }
-  if (handle.includes("multi-flower") || title.includes("শতফুল")) {
-    return KNOWN_HONEY_IMAGES["multi-flower-wild-honey"]
-  }
-
-  return null
+  return resolveHoneyProductImage(opts)
 }
 
 export type PromoCategory = "discount" | "shipping" | "gift"
@@ -409,7 +344,17 @@ export function getCartSummary(
     serverDiscountTotal > 0 ? serverDiscountTotal : lineLevelPromoDiscount
 
   const rawPromotions: any[] = (cart as any)?.promotions || []
-  const shippingTotal = Number((cart as any)?.shipping_total ?? 0)
+  const shippingMethodsArr: any[] = Array.isArray((cart as any)?.shipping_methods)
+    ? (cart as any).shipping_methods
+    : []
+  const lastShippingMethod =
+    shippingMethodsArr.length > 0
+      ? shippingMethodsArr[shippingMethodsArr.length - 1]
+      : null
+  const shippingTotal =
+    typeof (cart as any)?.shipping_total === "number" && (cart as any).shipping_total >= 0
+      ? Number((cart as any).shipping_total)
+      : Number(lastShippingMethod?.amount ?? 0)
 
   const isFreeShipping = rawPromotions.some(
     (p) => classifyPromoCategory(p) === "shipping"
