@@ -10,7 +10,7 @@ import { notFound } from "next/navigation"
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import ProductActionsWrapper from "./product-actions-wrapper"
-import { ChevronRight, Home, Star } from "lucide-react"
+import { ChevronRight, Home } from "lucide-react"
 import { ReviewsSection } from "@modules/reviews"
 
 type ProductTemplateProps = {
@@ -33,19 +33,38 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
   return (
     <div className="bg-white dark:bg-zinc-950 transition-colors">
       <div className="content-container py-6">
-        {/* Breadcrumb Navigation */}
         {/* Dynamic Breadcrumb Navigation */}
-        <nav className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mb-6 font-medium flex-wrap">
-          <LocalizedClientLink href="/" className="hover:text-amber-600 dark:hover:text-amber-400 flex items-center gap-1 transition-colors">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mb-5 font-medium flex-wrap"
+        >
+          <LocalizedClientLink
+            href="/"
+            className="hover:text-amber-600 dark:hover:text-amber-400 flex items-center gap-1 transition-colors"
+          >
             <Home className="w-3.5 h-3.5" />
             <span>হোম</span>
           </LocalizedClientLink>
           <ChevronRight className="w-3 h-3 text-zinc-400 shrink-0" />
-          <LocalizedClientLink href="/store" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">
-            সকল মধু
+          <LocalizedClientLink
+            href="/store"
+            className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
+          >
+            স্টোর
           </LocalizedClientLink>
-          {product.categories && product.categories.length > 0 && (
+          {product.categories && product.categories.length > 0 ? (
             <>
+              {product.categories[0].parent_category && (
+                <>
+                  <ChevronRight className="w-3 h-3 text-zinc-400 shrink-0" />
+                  <LocalizedClientLink
+                    href={`/categories/${product.categories[0].parent_category.handle}`}
+                    className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
+                  >
+                    {product.categories[0].parent_category.name.trim()}
+                  </LocalizedClientLink>
+                </>
+              )}
               <ChevronRight className="w-3 h-3 text-zinc-400 shrink-0" />
               <LocalizedClientLink
                 href={`/categories/${product.categories[0].handle}`}
@@ -54,44 +73,37 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
                 {product.categories[0].name.trim()}
               </LocalizedClientLink>
             </>
-          )}
+          ) : product.collection ? (
+            <>
+              <ChevronRight className="w-3 h-3 text-zinc-400 shrink-0" />
+              <LocalizedClientLink
+                href={`/collections/${product.collection.handle}`}
+                className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
+              >
+                {product.collection.title}
+              </LocalizedClientLink>
+            </>
+          ) : null}
           <ChevronRight className="w-3 h-3 text-zinc-400 shrink-0" />
           <span className="text-zinc-900 dark:text-zinc-100 truncate font-semibold">
             {product.title}
           </span>
         </nav>
 
-        {/* 2-Column GhorerBazar Layout */}
+        {/* 2-Column Layout */}
         <div
-          className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start"
           data-testid="product-container"
         >
-          {/* Left Column (Image Gallery - 6 cols) */}
+          {/* Left Column (Image Gallery - 6 cols, no outer border or padding) */}
           <div className="lg:col-span-6 lg:sticky lg:top-28">
-            <div className="bg-zinc-50 dark:bg-zinc-900/60 rounded-3xl p-4 sm:p-6 border border-zinc-200/80 dark:border-zinc-800 shadow-sm">
-              <ImageGallery images={images} />
-            </div>
+            <Suspense fallback={<div className="aspect-square w-full rounded bg-zinc-100 dark:bg-zinc-900 animate-pulse" />}>
+              <ImageGallery images={product.images ?? images} variants={product.variants} />
+            </Suspense>
           </div>
 
           {/* Right Column (Info + Actions + COD - 6 cols) */}
-          <div className="lg:col-span-6 space-y-5">
-            {/* Rating Stars Summary */}
-            <div className="flex items-center gap-2">
-              <div className="flex items-center text-amber-500">
-                <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-              </div>
-              <a
-                href="#reviews-section"
-                className="text-xs font-bold text-zinc-700 dark:text-zinc-300 hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
-              >
-                ৫.০ (৪৮টি রিভিউ)
-              </a>
-            </div>
-
+          <div className="lg:col-span-6 space-y-4">
             {/* Product Title & Info */}
             <ProductInfo product={product} />
 

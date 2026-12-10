@@ -1,21 +1,43 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { HttpTypes } from "@medusajs/types"
 import Image from "next/image"
 import { ChevronLeft, ChevronRight, Check } from "lucide-react"
+import { optimizeCloudinaryUrl } from "@lib/util/media-helpers"
 
 type ImageGalleryProps = {
   images?: HttpTypes.StoreProductImage[] | null
+  variants?: HttpTypes.StoreProductVariant[] | null
 }
 
-export default function ImageGallery({ images }: ImageGalleryProps) {
+export default function ImageGallery({ images, variants }: ImageGalleryProps) {
   const [selectedIndex, setSelectedIndex] = useState(0)
+  const searchParams = useSearchParams()
+  const selectedVariantId = searchParams?.get("v_id")
 
-  // Ensure there is at least one image or a placeholder
-  const imageList = images && images.length > 0 ? images : []
+  const imageList = useMemo(() => {
+    const baseImages = images && images.length > 0 ? images : []
+    if (!selectedVariantId || !variants?.length) {
+      return baseImages
+    }
+    const variant = variants.find((v) => v.id === selectedVariantId)
+    if (!variant || !variant.images?.length) {
+      return baseImages
+    }
+    const imageIdsMap = new Map(variant.images.map((i) => [i.id, true]))
+    const filtered = baseImages.filter((i) => imageIdsMap.has(i.id))
+    return filtered.length > 0 ? filtered : (variant.images as HttpTypes.StoreProductImage[])
+  }, [images, variants, selectedVariantId])
+
   const hasImages = imageList.length > 0
-  const activeImage = hasImages ? imageList[selectedIndex] : null
+  const safeIndex = selectedIndex < imageList.length ? selectedIndex : 0
+  const activeImage = hasImages ? imageList[safeIndex] : null
+
+  useEffect(() => {
+    setSelectedIndex(0)
+  }, [imageList])
 
   const handlePrev = () => {
     if (!hasImages) return
@@ -28,36 +50,36 @@ export default function ImageGallery({ images }: ImageGalleryProps) {
   }
 
   return (
-    <div className="flex flex-col sm:flex-row items-start gap-4 sm:gap-6 w-full">
-      {/* Left Side: Vertical Small Thumbnails (matching user uploaded screenshot) */}
+    <div className="flex flex-row items-start gap-2.5 sm:gap-4 w-full">
+      {/* Left Side: Vertical Small Thumbnails on both mobile & desktop */}
       {hasImages && imageList.length > 1 && (
         <div
-          className="flex sm:flex-col gap-2.5 overflow-x-auto sm:overflow-y-auto max-h-[480px] scrollbar-none no-scrollbar w-full sm:w-20 shrink-0 order-2 sm:order-1"
+          className="flex flex-col gap-2 overflow-y-auto max-h-[340px] sm:max-h-[480px] scrollbar-none no-scrollbar w-14 sm:w-20 shrink-0"
           style={{
             scrollbarWidth: "none",
             msOverflowStyle: "none",
           }}
         >
           {imageList.map((img, idx) => {
-            const isSelected = idx === selectedIndex
+            const isSelected = idx === safeIndex
             return (
               <button
                 key={img.id || idx}
                 type="button"
                 onClick={() => setSelectedIndex(idx)}
-                className={`relative aspect-square w-16 sm:w-20 rounded-xl overflow-hidden bg-white dark:bg-zinc-800 border-2 transition-all duration-200 shrink-0 ${
+                className={`relative aspect-square w-14 sm:w-20 rounded overflow-hidden bg-white dark:bg-zinc-800 border transition-all duration-200 shrink-0 ${
                   isSelected
-                    ? "border-amber-500 dark:border-amber-400 ring-2 ring-amber-400/30 shadow-md"
+                    ? "border-amber-500 dark:border-amber-400 ring-1 ring-amber-400/40 shadow-xs"
                     : "border-zinc-200 dark:border-zinc-700 hover:border-zinc-300 dark:hover:border-zinc-600 opacity-80 hover:opacity-100"
                 }`}
               >
                 {img.url ? (
                   <Image
-                    src={img.url}
+                    src={optimizeCloudinaryUrl(img.url, 160)}
                     alt={`Product thumbnail ${idx + 1}`}
                     fill
                     sizes="80px"
-                    className="object-cover object-center p-1"
+                    className="object-cover object-center p-0.5"
                     unoptimized
                   />
                 ) : (
@@ -66,10 +88,9 @@ export default function ImageGallery({ images }: ImageGalleryProps) {
                   </div>
                 )}
 
-                {/* Orange Active Checkmark Badge (matching user's screenshot) */}
                 {isSelected && (
-                  <div className="absolute top-1 right-1 w-4 h-4 rounded-full bg-amber-500 text-white flex items-center justify-center shadow-sm">
-                    <Check className="w-2.5 h-2.5 stroke-[3]" />
+                  <div className="absolute top-1 right-1 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-amber-500 text-white flex items-center justify-center shadow-sm">
+                    <Check className="w-2 h-2 sm:w-2.5 sm:h-2.5 stroke-[3]" />
                   </div>
                 )}
               </button>
@@ -78,16 +99,16 @@ export default function ImageGallery({ images }: ImageGalleryProps) {
         </div>
       )}
 
-      {/* Right Side: Large Main Display Image with Navigation Arrows */}
-      <div className="relative aspect-square w-full rounded-2xl sm:rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 overflow-hidden shadow-sm flex items-center justify-center order-1 sm:order-2 group">
+      {/* Right Side: Large Main Display Image with very small round corners */}
+      <div className="relative aspect-square flex-1 min-w-0 rounded bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 overflow-hidden flex items-center justify-center group">
         {activeImage?.url ? (
           <Image
-            src={activeImage.url}
+            src={optimizeCloudinaryUrl(activeImage.url, 720)}
             alt="Product main image"
             fill
             priority
-            sizes="(max-width: 768px) 100vw, 600px"
-            className="object-contain p-4 sm:p-8 transition-transform duration-300 group-hover:scale-105"
+            sizes="(max-width: 768px) 80vw, 600px"
+            className="object-contain p-2 sm:p-4 transition-transform duration-300 group-hover:scale-105"
             unoptimized
           />
         ) : (
@@ -124,7 +145,7 @@ export default function ImageGallery({ images }: ImageGalleryProps) {
         {/* Image Counter indicator */}
         {hasImages && imageList.length > 1 && (
           <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/50 text-white backdrop-blur-sm">
-            {selectedIndex + 1} / {imageList.length}
+            {safeIndex + 1} / {imageList.length}
           </div>
         )}
       </div>

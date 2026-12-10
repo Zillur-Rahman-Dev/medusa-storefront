@@ -233,7 +233,7 @@ export default function ProductActions({
     }
 
     const sizeBn = formatSizeInBengali(currentTitle) || "১ কেজি"
-    return `১টি একক ${sizeBn} ফুড-গ্রেড পাত্রে সুরক্ষিত ডেলিভারি`
+    return `১টি একক ${sizeBn} ফুড-গ্রেড পাত্র`
   }, [selectedVariant, product])
 
   return (
@@ -244,9 +244,6 @@ export default function ProductActions({
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
             <CheckCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>স্টকে আছে (ইন স্টক)</span>
-          </span>
-          <span className="text-xs text-zinc-500 dark:text-zinc-400">
-            • {((product.metadata as Record<string, any>)?.badge) || "১০০% খাঁটি কাঁচা মধু"}
           </span>
         </div>
 
@@ -302,8 +299,8 @@ export default function ProductActions({
           <ProductPrice product={product} variant={selectedVariant} />
         </div>
 
-        {/* 4-Button Grid (Exact match with reference design) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+        {/* 4-Button Grid (2 columns on both mobile & desktop) */}
+        <div className="grid grid-cols-2 gap-2 sm:gap-2.5 pt-1">
           {/* 1. Add To Cart Button (Transforms to Stepper when quantity > 0) */}
           {quantity > 0 ? (
             <div className="w-full h-11 sm:h-12 flex items-center rounded-[4px] overflow-hidden border border-[#f26522] shadow-2xs bg-white dark:bg-zinc-900">
@@ -373,19 +370,21 @@ export default function ProductActions({
             href={`https://wa.me/8801999602203?text=আসসালামু%20আলাইকুম,%20আমি%20${encodeURIComponent(product.title)}%20(${selectedVariant?.title || ""})%20অর্ডার%20করতে%20চাই।`}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full h-11 sm:h-12 px-4 rounded-[4px] font-semibold text-xs sm:text-sm bg-[#25D366] hover:bg-[#20ba59] text-white shadow-xs transition-colors flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer"
+            className="w-full h-11 sm:h-12 px-2.5 sm:px-4 rounded-[4px] font-semibold text-xs sm:text-sm bg-[#25D366] hover:bg-[#20ba59] text-white shadow-xs transition-colors flex items-center justify-center gap-1.5 sm:gap-2 active:scale-[0.98] cursor-pointer"
           >
             <MessageCircle className="w-4 h-4 fill-white shrink-0" />
-            <span>হোয়াটসঅ্যাপে অর্ডার করুন</span>
+            <span className="sm:hidden">হোয়াটসঅ্যাপ</span>
+            <span className="hidden sm:inline">হোয়াটসঅ্যাপে অর্ডার করুন</span>
           </a>
 
           {/* 4. Call Order Button (Bottom-Right: White with black border) */}
           <a
             href={`tel:${((product.metadata as Record<string, any>)?.call_phone) || t.globalPolicies.hotline}`}
-            className="w-full h-11 sm:h-12 px-4 rounded-[4px] font-semibold text-xs sm:text-sm bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-900 dark:border-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer"
+            className="w-full h-11 sm:h-12 px-2.5 sm:px-4 rounded-[4px] font-semibold text-xs sm:text-sm bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-900 dark:border-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors flex items-center justify-center gap-1.5 sm:gap-2 active:scale-[0.98] cursor-pointer"
           >
             <PhoneCall className="w-4 h-4 text-zinc-900 dark:text-zinc-100 shrink-0" />
-            <span>কল অর্ডার: {((product.metadata as Record<string, any>)?.call_phone) || t.globalPolicies.hotline}</span>
+            <span className="sm:hidden">কল অর্ডার</span>
+            <span className="hidden sm:inline">কল অর্ডার: {((product.metadata as Record<string, any>)?.call_phone) || t.globalPolicies.hotline}</span>
           </a>
         </div>
 

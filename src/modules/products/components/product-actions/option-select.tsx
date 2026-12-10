@@ -32,7 +32,7 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
         {displayTitle}
       </span>
       <div
-        className="flex flex-wrap gap-2"
+        className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2"
         data-testid={dataTestId}
       >
         {filteredOptions.map((v) => {
@@ -43,7 +43,7 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
               onClick={() => updateOption(option.id, v)}
               key={v}
               className={clx(
-                "h-9 px-3.5 rounded-lg text-xs sm:text-sm font-bold border-2 transition-all flex items-center justify-center min-w-[70px]",
+                "h-10 sm:h-9 px-3 sm:px-3.5 rounded-lg text-xs sm:text-sm font-bold border-2 transition-all flex items-center justify-center sm:min-w-[74px] cursor-pointer",
                 {
                   "border-amber-500 bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 shadow-sm ring-1 ring-amber-400/30":
                     isSelected,

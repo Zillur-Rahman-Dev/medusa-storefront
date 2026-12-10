@@ -1,7 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
 import { Heading } from "@medusajs/ui"
-import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { Sparkles, Tag } from "lucide-react"
+import { Tag } from "lucide-react"
 
 type ProductInfoProps = {
   product: HttpTypes.StoreProduct
@@ -17,19 +16,6 @@ const ProductInfo = ({ product }: ProductInfoProps) => {
 
   return (
     <div id="product-info" className="space-y-3">
-      {/* Seasonal / Marketing Collection Pill */}
-      {product.collection && (
-        <div className="flex items-center gap-2">
-          <LocalizedClientLink
-            href={`/collections/${product.collection.handle}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-300/40 dark:border-amber-700/50 hover:bg-amber-500/20 transition-all duration-200"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>{product.collection.title}</span>
-          </LocalizedClientLink>
-        </div>
-      )}
-
       {/* Main Title */}
       <Heading
         level="h1"
