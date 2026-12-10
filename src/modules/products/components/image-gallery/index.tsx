@@ -12,32 +12,74 @@ type ImageGalleryProps = {
   variants?: HttpTypes.StoreProductVariant[] | null
 }
 
+type GalleryImage = {
+  id: string
+  url: string
+}
+
 export default function ImageGallery({ images, variants }: ImageGalleryProps) {
   const [selectedIndex, setSelectedIndex] = useState(0)
   const searchParams = useSearchParams()
   const selectedVariantId = searchParams?.get("v_id")
 
-  const imageList = useMemo(() => {
-    const baseImages = images && images.length > 0 ? images : []
-    if (!selectedVariantId || !variants?.length) {
-      return baseImages
+  const imageList = useMemo<GalleryImage[]>(() => {
+    const allImages: GalleryImage[] = []
+    const addImage = (id: string, url?: string | null) => {
+      if (!url) return
+
+      const alreadyIncluded = allImages.some(
+        (image) => image.id === id || image.url === url
+      )
+
+      if (!alreadyIncluded) {
+        allImages.push({ id, url })
+      }
     }
-    const variant = variants.find((v) => v.id === selectedVariantId)
-    if (!variant || !variant.images?.length) {
-      return baseImages
-    }
-    const imageIdsMap = new Map(variant.images.map((i) => [i.id, true]))
-    const filtered = baseImages.filter((i) => imageIdsMap.has(i.id))
-    return filtered.length > 0 ? filtered : (variant.images as HttpTypes.StoreProductImage[])
-  }, [images, variants, selectedVariantId])
+
+    images?.forEach((image) => addImage(image.id, image.url))
+
+    variants?.forEach((variant) => {
+      if (variant.thumbnail) {
+        addImage(`variant-thumbnail-${variant.id}`, variant.thumbnail)
+      }
+
+      variant.images?.forEach((variantImage) => {
+        addImage(variantImage.id, variantImage.url)
+      })
+    })
+
+    return allImages
+  }, [images, variants])
 
   const hasImages = imageList.length > 0
   const safeIndex = selectedIndex < imageList.length ? selectedIndex : 0
   const activeImage = hasImages ? imageList[safeIndex] : null
 
   useEffect(() => {
-    setSelectedIndex(0)
-  }, [imageList])
+    const selectedVariant = variants?.find(
+      (variant) => variant.id === selectedVariantId
+    )
+    const variantImage = selectedVariant?.thumbnail
+      ? {
+          id: `variant-thumbnail-${selectedVariant.id}`,
+          url: selectedVariant.thumbnail,
+        }
+      : selectedVariant?.images?.find((image) => image.url)
+
+    if (!variantImage) {
+      return
+    }
+
+    const variantImageIndex = imageList.findIndex(
+      (image) =>
+        (variantImage.id && image.id === variantImage.id) ||
+        (variantImage.url && image.url === variantImage.url)
+    )
+
+    if (variantImageIndex >= 0) {
+      setSelectedIndex(variantImageIndex)
+    }
+  }, [imageList, selectedVariantId, variants])
 
   const handlePrev = () => {
     if (!hasImages) return
@@ -52,7 +94,7 @@ export default function ImageGallery({ images, variants }: ImageGalleryProps) {
   return (
     <div className="flex flex-row items-start gap-2.5 sm:gap-4 w-full">
       {/* Left Side: Vertical Small Thumbnails on both mobile & desktop */}
-      {hasImages && imageList.length > 1 && (
+      {hasImages && (
         <div
           className="flex flex-col gap-2 overflow-y-auto max-h-[340px] sm:max-h-[480px] scrollbar-none no-scrollbar w-14 sm:w-20 shrink-0"
           style={{

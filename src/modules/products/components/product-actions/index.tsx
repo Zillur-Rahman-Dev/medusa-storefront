@@ -41,7 +41,14 @@ export default function ProductActions({
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
-  const [options, setOptions] = useState<Record<string, string | undefined>>({})
+  const [options, setOptions] = useState<Record<string, string | undefined>>(() => {
+    const urlVariantId = searchParams.get("v_id")
+    const targetVariant =
+      product.variants?.find((variant) => variant.id === urlVariantId) ||
+      product.variants?.[0]
+
+    return targetVariant ? optionsAsKeymap(targetVariant.options) ?? {} : {}
+  })
   const [isAdding, setIsAdding] = useState(false)
   const [isOrdering, setIsOrdering] = useState(false)
   const [isOptimisticAdded, setIsOptimisticAdded] = useState(false)
@@ -58,13 +65,8 @@ export default function ProductActions({
       product.variants[0]
 
     if (targetVariant) {
-      const variantOptions = optionsAsKeymap(targetVariant.options)
-      if (variantOptions) {
-        setOptions((prev) => {
-          if (isEqual(prev, variantOptions)) return prev
-          return variantOptions
-        })
-      }
+      const variantOptions = optionsAsKeymap(targetVariant.options) ?? {}
+      setOptions((prev) => (isEqual(prev, variantOptions) ? prev : variantOptions))
     }
   }, [product.variants, searchParams])
 
