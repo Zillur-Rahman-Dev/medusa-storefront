@@ -1,7 +1,6 @@
 import React, { Suspense } from "react"
 
 import ImageGallery from "@modules/products/components/image-gallery"
-import ProductActions from "@modules/products/components/product-actions"
 import ProductTabs from "@modules/products/components/product-tabs"
 import RelatedProducts from "@modules/products/components/related-products"
 import ProductInfo from "@modules/products/templates/product-info"
@@ -110,11 +109,7 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
             {/* Actions: Price, Variants, COD Order, WhatsApp, Delivery Card */}
             <Suspense
               fallback={
-                <ProductActions
-                  disabled={true}
-                  product={product}
-                  region={region}
-                />
+                <div className="h-64 rounded bg-zinc-100 dark:bg-zinc-900 animate-pulse" />
               }
             >
               <ProductActionsWrapper id={product.id} region={region} />
