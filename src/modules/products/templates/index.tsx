@@ -3,7 +3,7 @@ import React, { Suspense } from "react"
 import ImageGallery from "@modules/products/components/image-gallery"
 import ProductTabs from "@modules/products/components/product-tabs"
 import RelatedProducts from "@modules/products/components/related-products"
-import ProductInfo from "@modules/products/templates/product-info"
+import ProductInfo, { getProductSubtitle } from "@modules/products/templates/product-info"
 import SkeletonRelatedProducts from "@modules/skeletons/templates/skeleton-related-products"
 import { notFound } from "next/navigation"
 import { HttpTypes } from "@medusajs/types"
@@ -29,25 +29,27 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
     return notFound()
   }
 
+  const shortDescription = getProductSubtitle(product)
+
   return (
     <div className="bg-white dark:bg-zinc-950 transition-colors">
       <div className="content-container py-6">
         {/* Dynamic Breadcrumb Navigation */}
         <nav
           aria-label="Breadcrumb"
-          className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mb-5 font-medium flex-wrap"
+          className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-xs text-zinc-500 dark:text-zinc-400 mb-3 sm:mb-5 font-medium"
         >
           <LocalizedClientLink
             href="/"
-            className="hover:text-amber-600 dark:hover:text-amber-400 flex items-center gap-1 transition-colors"
+            className="flex shrink-0 items-center gap-1 transition-colors hover:text-amber-600 dark:hover:text-amber-400"
           >
             <Home className="w-3.5 h-3.5" />
             <span>হোম</span>
           </LocalizedClientLink>
-          <ChevronRight className="w-3 h-3 text-zinc-400 shrink-0" />
+          <ChevronRight className="w-3 h-3 shrink-0 text-zinc-400" />
           <LocalizedClientLink
             href="/store"
-            className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
+            className="shrink-0 transition-colors hover:text-amber-600 dark:hover:text-amber-400"
           >
             স্টোর
           </LocalizedClientLink>
@@ -55,56 +57,70 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
             <>
               {product.categories[0].parent_category && (
                 <>
-                  <ChevronRight className="w-3 h-3 text-zinc-400 shrink-0" />
+                  <ChevronRight className="w-3 h-3 shrink-0 text-zinc-400" />
                   <LocalizedClientLink
                     href={`/categories/${product.categories[0].parent_category.handle}`}
-                    className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
+                    title={product.categories[0].parent_category.name.trim()}
+                    className="max-w-[22vw] truncate transition-colors hover:text-amber-600 dark:hover:text-amber-400 sm:max-w-[180px]"
                   >
                     {product.categories[0].parent_category.name.trim()}
                   </LocalizedClientLink>
                 </>
               )}
-              <ChevronRight className="w-3 h-3 text-zinc-400 shrink-0" />
+              <ChevronRight className="w-3 h-3 shrink-0 text-zinc-400" />
               <LocalizedClientLink
                 href={`/categories/${product.categories[0].handle}`}
-                className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
+                title={product.categories[0].name.trim()}
+                className="max-w-[22vw] truncate transition-colors hover:text-amber-600 dark:hover:text-amber-400 sm:max-w-[180px]"
               >
                 {product.categories[0].name.trim()}
               </LocalizedClientLink>
             </>
           ) : product.collection ? (
             <>
-              <ChevronRight className="w-3 h-3 text-zinc-400 shrink-0" />
+              <ChevronRight className="w-3 h-3 shrink-0 text-zinc-400" />
               <LocalizedClientLink
                 href={`/collections/${product.collection.handle}`}
-                className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
+                title={product.collection.title}
+                className="max-w-[22vw] truncate transition-colors hover:text-amber-600 dark:hover:text-amber-400 sm:max-w-[180px]"
               >
                 {product.collection.title}
               </LocalizedClientLink>
             </>
           ) : null}
-          <ChevronRight className="w-3 h-3 text-zinc-400 shrink-0" />
-          <span className="text-zinc-900 dark:text-zinc-100 truncate font-semibold">
+          <ChevronRight className="w-3 h-3 shrink-0 text-zinc-400" />
+          <span
+            title={product.title}
+            className="min-w-0 truncate font-semibold text-zinc-900 dark:text-zinc-100"
+          >
             {product.title}
           </span>
         </nav>
 
+        <h1
+          title={product.title}
+          className="mb-3 truncate text-xl font-black leading-tight tracking-tight text-zinc-900 dark:text-zinc-50 lg:hidden"
+          data-testid="product-title-mobile"
+        >
+          {product.title}
+        </h1>
+
         {/* 2-Column Layout */}
         <div
-          className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start"
+          className="grid grid-cols-1 items-start gap-y-1 sm:gap-y-6 lg:grid-cols-12 lg:gap-10"
           data-testid="product-container"
         >
           {/* Left Column (Image Gallery - 6 cols, no outer border or padding) */}
-          <div className="lg:col-span-6 lg:sticky lg:top-28">
+          <div className="w-full lg:col-span-6 lg:max-w-[560px] lg:justify-self-center lg:sticky lg:top-28">
             <Suspense fallback={<div className="aspect-square w-full rounded bg-zinc-100 dark:bg-zinc-900 animate-pulse" />}>
               <ImageGallery images={product.images ?? images} variants={product.variants} />
             </Suspense>
           </div>
 
           {/* Right Column (Info + Actions + COD - 6 cols) */}
-          <div className="lg:col-span-6 space-y-4">
+          <div className="lg:col-span-6 space-y-0 lg:space-y-4">
             {/* Product Title & Info */}
-            <ProductInfo product={product} />
+            <ProductInfo product={product} className="hidden lg:block" />
 
             {/* Actions: Price, Variants, COD Order, WhatsApp, Delivery Card */}
             <Suspense
@@ -116,6 +132,12 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
             </Suspense>
           </div>
         </div>
+
+        {shortDescription && (
+          <p className="mt-4 text-sm font-medium leading-relaxed text-zinc-600 dark:text-zinc-400 lg:hidden">
+            {shortDescription}
+          </p>
+        )}
 
         {/* Detailed Tabs: Description, Benefits, Usage */}
         <div className="mt-16 pt-10 border-t border-zinc-200 dark:border-zinc-800">

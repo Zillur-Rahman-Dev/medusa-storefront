@@ -6,11 +6,14 @@ import React from "react"
 import { useCart } from "@lib/hooks/use-cart"
 import { useUI } from "@lib/context/ui-context"
 import { formatSize } from "@lib/util/money"
+import { usePathname } from "next/navigation"
 
 export default function MobileBottomNav() {
   const { summary, openDrawer } = useCart()
   const { toggleMobileSearch } = useUI()
+  const pathname = usePathname()
   const cartCount = summary.totalItems
+  const isProductPage = /^\/[^/]+\/products\/[^/]+$/.test(pathname)
 
   const handleSearchClick = (e: React.MouseEvent) => {
     e.preventDefault()
@@ -24,6 +27,10 @@ export default function MobileBottomNav() {
       return
     }
     openDrawer()
+  }
+
+  if (isProductPage) {
+    return null
   }
 
   return (

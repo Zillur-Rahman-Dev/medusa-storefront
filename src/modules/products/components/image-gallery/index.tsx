@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { HttpTypes } from "@medusajs/types"
 import Image from "next/image"
@@ -19,6 +19,7 @@ type GalleryImage = {
 
 export default function ImageGallery({ images, variants }: ImageGalleryProps) {
   const [selectedIndex, setSelectedIndex] = useState(0)
+  const touchStartX = useRef<number | null>(null)
   const searchParams = useSearchParams()
   const selectedVariantId = searchParams?.get("v_id")
 
@@ -91,12 +92,28 @@ export default function ImageGallery({ images, variants }: ImageGalleryProps) {
     setSelectedIndex((prev) => (prev === imageList.length - 1 ? 0 : prev + 1))
   }
 
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const startX = touchStartX.current
+    touchStartX.current = null
+
+    if (startX === null) return
+
+    const distance = event.changedTouches[0].clientX - startX
+    if (Math.abs(distance) < 40) return
+
+    if (distance < 0) {
+      handleNext()
+    } else {
+      handlePrev()
+    }
+  }
+
   return (
-    <div className="flex flex-row items-start gap-2.5 sm:gap-4 w-full">
+    <div className="mx-auto flex w-full flex-row items-start gap-2.5 sm:gap-4 lg:max-w-[560px] lg:items-stretch">
       {/* Left Side: Vertical Small Thumbnails on both mobile & desktop */}
       {hasImages && (
         <div
-          className="flex flex-col gap-2 overflow-y-auto max-h-[340px] sm:max-h-[480px] scrollbar-none no-scrollbar w-14 sm:w-20 shrink-0"
+          className="flex min-h-0 max-h-[204px] shrink-0 flex-col gap-1 self-start overflow-y-auto scrollbar-none no-scrollbar w-12 sm:max-h-[280px] sm:w-16 sm:gap-2 lg:max-h-[520px] lg:w-20 lg:self-stretch"
           style={{
             scrollbarWidth: "none",
             msOverflowStyle: "none",
@@ -109,7 +126,7 @@ export default function ImageGallery({ images, variants }: ImageGalleryProps) {
                 key={img.id || idx}
                 type="button"
                 onClick={() => setSelectedIndex(idx)}
-                className={`relative aspect-square w-14 sm:w-20 rounded overflow-hidden bg-white dark:bg-zinc-800 border transition-all duration-200 shrink-0 ${
+                className={`relative aspect-square w-12 shrink-0 overflow-hidden rounded border bg-white transition-all duration-200 dark:bg-zinc-800 sm:w-16 lg:w-20 ${
                   isSelected
                     ? "border-amber-500 dark:border-amber-400 ring-1 ring-amber-400/40 shadow-xs"
                     : "border-zinc-200 dark:border-zinc-700 hover:border-zinc-300 dark:hover:border-zinc-600 opacity-80 hover:opacity-100"
@@ -142,7 +159,13 @@ export default function ImageGallery({ images, variants }: ImageGalleryProps) {
       )}
 
       {/* Right Side: Large Main Display Image with very small round corners */}
-      <div className="relative aspect-square flex-1 min-w-0 rounded bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 overflow-hidden flex items-center justify-center group">
+      <div
+        className="group relative flex aspect-square min-w-0 flex-1 items-center justify-center touch-pan-y overflow-hidden rounded border border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+        onTouchStart={(event) => {
+          touchStartX.current = event.touches[0]?.clientX ?? null
+        }}
+        onTouchEnd={handleTouchEnd}
+      >
         {activeImage?.url ? (
           <Image
             src={optimizeCloudinaryUrl(activeImage.url, 720)}

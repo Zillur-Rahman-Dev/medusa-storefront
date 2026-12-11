@@ -1,17 +1,24 @@
 "use client"
 
-import { useIntersection } from "@lib/hooks/use-in-view"
 import { HttpTypes } from "@medusajs/types"
 import Divider from "@modules/common/components/divider"
 import OptionSelect from "@modules/products/components/product-actions/option-select"
 import { isEqual } from "lodash"
 import { useParams, usePathname, useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import ProductPrice from "../product-price"
-import MobileActions from "./mobile-actions"
-import { useRouter } from "next/navigation"
 import { t } from "@lib/locales"
-import { ShoppingBag, Truck, PhoneCall, ShieldCheck, RefreshCw, Star, CheckCircle, Loader2, Package, MessageCircle, ShoppingCart } from "lucide-react"
+import {
+  ShoppingBag,
+  Truck,
+  PhoneCall,
+  ShieldCheck,
+  RefreshCw,
+  Loader2,
+  Package,
+  MessageCircle,
+  ShoppingCart,
+} from "lucide-react"
 import { useCartItem } from "@lib/hooks/use-cart-item"
 import { useCart } from "@lib/hooks/use-cart"
 import { formatSize, formatSizeInBengali } from "@lib/util/money"
@@ -37,23 +44,21 @@ export default function ProductActions({
   product,
   disabled,
 }: ProductActionsProps) {
-  const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
-  const [options, setOptions] = useState<Record<string, string | undefined>>(() => {
-    const urlVariantId = searchParams.get("v_id")
-    const targetVariant =
-      product.variants?.find((variant) => variant.id === urlVariantId) ||
-      product.variants?.[0]
+  const [options, setOptions] = useState<Record<string, string | undefined>>(
+    () => {
+      const urlVariantId = searchParams.get("v_id")
+      const targetVariant =
+        product.variants?.find((variant) => variant.id === urlVariantId) ||
+        product.variants?.[0]
 
-    return targetVariant ? optionsAsKeymap(targetVariant.options) ?? {} : {}
-  })
-  const [isAdding, setIsAdding] = useState(false)
+      return targetVariant ? optionsAsKeymap(targetVariant.options) ?? {} : {}
+    }
+  )
   const [isOrdering, setIsOrdering] = useState(false)
-  const [isOptimisticAdded, setIsOptimisticAdded] = useState(false)
   const countryCode = (useParams().countryCode as string) || "bd"
-
 
   // Pre-select variant: Default to the 1st variant (or variant from URL `?v_id=...`)
   useEffect(() => {
@@ -61,12 +66,13 @@ export default function ProductActions({
 
     const urlVariantId = searchParams.get("v_id")
     const targetVariant =
-      product.variants.find((v) => v.id === urlVariantId) ||
-      product.variants[0]
+      product.variants.find((v) => v.id === urlVariantId) || product.variants[0]
 
     if (targetVariant) {
       const variantOptions = optionsAsKeymap(targetVariant.options) ?? {}
-      setOptions((prev) => (isEqual(prev, variantOptions) ? prev : variantOptions))
+      setOptions((prev) =>
+        isEqual(prev, variantOptions) ? prev : variantOptions
+      )
     }
   }, [product.variants, searchParams])
 
@@ -137,9 +143,6 @@ export default function ProductActions({
     return false
   }, [selectedVariant])
 
-  const actionsRef = useRef<HTMLDivElement>(null)
-  const inView = useIntersection(actionsRef, "0px")
-
   // 1. Add to Cart with instant Optimistic UI feedback & Stepper transform
   const handleAddToCart = () => {
     if (!selectedVariant?.id || isOrdering) return null
@@ -160,7 +163,10 @@ export default function ProductActions({
   const handleIncrement = () => {
     if (!selectedVariant?.id || isOrdering) return null
     if (quantity >= MAX_ITEM_QUANTITY) return null
-    updateItemQuantity(selectedVariant.id, Math.min(MAX_ITEM_QUANTITY, quantity + 1))
+    updateItemQuantity(
+      selectedVariant.id,
+      Math.min(MAX_ITEM_QUANTITY, quantity + 1)
+    )
   }
 
   // 3. Decrement Stepper [ - ]
@@ -240,17 +246,9 @@ export default function ProductActions({
 
   return (
     <>
-      <div className="flex flex-col gap-y-4" ref={actionsRef}>
-        {/* Stock Badge */}
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
-            <CheckCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>স্টকে আছে (ইন স্টক)</span>
-          </span>
-        </div>
-
+      <div className="flex flex-col gap-y-4">
         {/* Variant / Weight Selector (Shows even if 1 variant for design consistency) */}
-        <div>
+        <div className="order-2 lg:order-1">
           {(product.options || []).some(
             (opt) =>
               opt.title?.toLowerCase() !== "default option" &&
@@ -273,7 +271,7 @@ export default function ProductActions({
                       updateOption={setOptionValue}
                       title={option.title ?? ""}
                       data-testid="product-options"
-                      disabled={!!disabled || isAdding}
+                      disabled={!!disabled}
                     />
                   </div>
                 )
@@ -286,7 +284,10 @@ export default function ProductActions({
             <div className="mt-2 py-1.5 px-3 rounded-lg bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 flex items-center gap-2 text-xs text-amber-950 dark:text-amber-200 shadow-sm transition-all">
               <Package className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
               <span className="leading-snug">
-                <strong className="text-amber-800 dark:text-amber-300">প্যাকেজিং:</strong> {packagingText}
+                <strong className="text-amber-800 dark:text-amber-300">
+                  প্যাকেজিং:
+                </strong>{" "}
+                {packagingText}
               </span>
             </div>
           )}
@@ -297,12 +298,12 @@ export default function ProductActions({
         </div>
 
         {/* Product Price */}
-        <div className="py-1">
+        <div className="order-1 py-1 lg:order-2">
           <ProductPrice product={product} variant={selectedVariant} />
         </div>
 
         {/* 4-Button Grid (2 columns on both mobile & desktop) */}
-        <div className="grid grid-cols-2 gap-2 sm:gap-2.5 pt-1">
+        <div className="order-3 grid grid-cols-2 gap-2 pt-1 sm:gap-2.5">
           {/* 1. Add To Cart Button (Transforms to Stepper when quantity > 0) */}
           {quantity > 0 ? (
             <div className="w-full h-11 sm:h-12 flex items-center rounded-[4px] overflow-hidden border border-[#f26522] shadow-2xs bg-white dark:bg-zinc-900">
@@ -324,7 +325,11 @@ export default function ProductActions({
                 disabled={isOrdering || quantity >= MAX_ITEM_QUANTITY}
                 className="w-12 h-full flex items-center justify-center bg-[#f26522] hover:bg-[#0d2e26] active:scale-95 text-white font-bold text-lg select-none transition-colors duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 aria-label="পরিমাণ বাড়ান"
-                title={quantity >= MAX_ITEM_QUANTITY ? "সর্বোচ্চ ২০টি পণ্য যোগ করা যাবে" : "পরিমাণ বাড়ান"}
+                title={
+                  quantity >= MAX_ITEM_QUANTITY
+                    ? "সর্বোচ্চ ২০টি পণ্য যোগ করা যাবে"
+                    : "পরিমাণ বাড়ান"
+                }
               >
                 +
               </button>
@@ -369,7 +374,9 @@ export default function ProductActions({
 
           {/* 3. WhatsApp Order Button (Bottom-Left: WhatsApp Vibrant Green) */}
           <a
-            href={`https://wa.me/8801999602203?text=আসসালামু%20আলাইকুম,%20আমি%20${encodeURIComponent(product.title)}%20(${selectedVariant?.title || ""})%20অর্ডার%20করতে%20চাই।`}
+            href={`https://wa.me/8801999602203?text=আসসালামু%20আলাইকুম,%20আমি%20${encodeURIComponent(
+              product.title
+            )}%20(${selectedVariant?.title || ""})%20অর্ডার%20করতে%20চাই।`}
             target="_blank"
             rel="noopener noreferrer"
             className="w-full h-11 sm:h-12 px-2.5 sm:px-4 rounded-[4px] font-semibold text-xs sm:text-sm bg-[#25D366] hover:bg-[#20ba59] text-white shadow-xs transition-colors flex items-center justify-center gap-1.5 sm:gap-2 active:scale-[0.98] cursor-pointer"
@@ -381,22 +388,29 @@ export default function ProductActions({
 
           {/* 4. Call Order Button (Bottom-Right: White with black border) */}
           <a
-            href={`tel:${((product.metadata as Record<string, any>)?.call_phone) || t.globalPolicies.hotline}`}
+            href={`tel:${
+              (product.metadata as Record<string, any>)?.call_phone ||
+              t.globalPolicies.hotline
+            }`}
             className="w-full h-11 sm:h-12 px-2.5 sm:px-4 rounded-[4px] font-semibold text-xs sm:text-sm bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-900 dark:border-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors flex items-center justify-center gap-1.5 sm:gap-2 active:scale-[0.98] cursor-pointer"
           >
             <PhoneCall className="w-4 h-4 text-zinc-900 dark:text-zinc-100 shrink-0" />
             <span className="sm:hidden">কল অর্ডার</span>
-            <span className="hidden sm:inline">কল অর্ডার: {((product.metadata as Record<string, any>)?.call_phone) || t.globalPolicies.hotline}</span>
+            <span className="hidden sm:inline">
+              কল অর্ডার:{" "}
+              {(product.metadata as Record<string, any>)?.call_phone ||
+                t.globalPolicies.hotline}
+            </span>
           </a>
         </div>
 
         {/* Delivery & Trust Box (Global Store Policy with product-level override capability) */}
-        <div className="mt-4 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-zinc-800 space-y-2.5 text-xs text-zinc-700 dark:text-zinc-300">
+        <div className="order-4 space-y-2.5 rounded-2xl border border-zinc-200/80 bg-zinc-50 p-4 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300">
           <div className="flex items-center gap-2.5">
             <Truck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>
               <strong>ডেলিভারি চার্জ:</strong>{" "}
-              {((product.metadata as Record<string, any>)?.delivery_charge) ||
+              {(product.metadata as Record<string, any>)?.delivery_charge ||
                 t.globalPolicies.deliveryNote}
             </span>
           </div>
@@ -404,7 +418,7 @@ export default function ProductActions({
             <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
             <span>
               <strong>১০০% ক্যাশ অন ডেলিভারি:</strong>{" "}
-              {((product.metadata as Record<string, any>)?.cod_note) ||
+              {(product.metadata as Record<string, any>)?.cod_note ||
                 t.globalPolicies.codNote}
             </span>
           </div>
@@ -412,24 +426,11 @@ export default function ProductActions({
             <RefreshCw className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
             <span>
               <strong>রিটার্ন ও রিপ্লেসমেন্ট:</strong>{" "}
-              {((product.metadata as Record<string, any>)?.return_policy) ||
+              {(product.metadata as Record<string, any>)?.return_policy ||
                 t.globalPolicies.returnPolicy}
             </span>
           </div>
         </div>
-
-        <MobileActions
-          product={product}
-          variant={selectedVariant}
-          options={options}
-          updateOptions={setOptionValue}
-          inStock={inStock}
-          handleAddToCart={handleAddToCart}
-          isAdding={isAdding}
-          isOptimisticAdded={isOptimisticAdded}
-          show={!inView}
-          optionsDisabled={!!disabled || isAdding || isOptimisticAdded}
-        />
       </div>
     </>
   )

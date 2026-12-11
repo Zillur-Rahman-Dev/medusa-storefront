@@ -4,18 +4,25 @@ import { Tag } from "lucide-react"
 
 type ProductInfoProps = {
   product: HttpTypes.StoreProduct
+  className?: string
 }
 
-const ProductInfo = ({ product }: ProductInfoProps) => {
+export const getProductSubtitle = (product: HttpTypes.StoreProduct) => {
   const metadata = (product.metadata as Record<string, any>) || {}
-  const subtitle =
-    product.subtitle ||
-    metadata.sub_title ||
-    product.description?.split("\n\n")[0]?.replace(/^#+\s*/, "") ||
-    "১০০% খাঁটি ও প্রাকৃতিক কাঁচা মধু।"
 
   return (
-    <div id="product-info" className="space-y-3">
+    product.subtitle ||
+    metadata.sub_title ||
+    product.description?.split("\n\n")[0]?.replace(/^#+\s*/, "")
+  )
+}
+
+const ProductInfo = ({ product, className = "" }: ProductInfoProps) => {
+  const subtitle =
+    getProductSubtitle(product) || "১০০% খাঁটি ও প্রাকৃতিক কাঁচা মধু।"
+
+  return (
+    <div id="product-info" className={`space-y-3 ${className}`}>
       {/* Main Title */}
       <Heading
         level="h1"

@@ -17,7 +17,9 @@ export default function ProductPrice({
   const selectedPrice = variant ? variantPrice : cheapestPrice
 
   if (!selectedPrice) {
-    return <div className="block w-32 h-9 bg-gray-100 animate-pulse rounded-lg" />
+    return (
+      <div className="block w-32 h-9 bg-gray-100 animate-pulse rounded-lg" />
+    )
   }
 
   const isSale =
@@ -30,11 +32,13 @@ export default function ProductPrice({
   )
 
   return (
-    <div className="flex flex-col gap-1.5" data-testid="price-container">
-      {/* Row 1: Bold Amber Sale Price + Strikethrough Regular Price (matching screenshot) */}
-      <div className="flex items-baseline gap-3">
+    <div
+      className="flex min-w-0 items-center gap-1.5 sm:gap-3"
+      data-testid="price-container"
+    >
+      <div className="flex min-w-0 shrink items-baseline gap-1.5 sm:gap-3">
         <span
-          className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 tracking-tight"
+          className="shrink-0 text-xl font-black tracking-tight text-amber-600 dark:text-amber-400 sm:text-3xl"
           data-testid="product-price"
           data-value={selectedPrice.calculated_price_number}
         >
@@ -43,7 +47,7 @@ export default function ProductPrice({
 
         {isSale && (
           <span
-            className="text-base sm:text-lg text-zinc-400 dark:text-zinc-500 line-through font-medium"
+            className="shrink-0 text-xs font-medium text-zinc-400 line-through dark:text-zinc-500 sm:text-lg"
             data-testid="original-product-price"
             data-value={selectedPrice.original_price_number}
           >
@@ -52,11 +56,12 @@ export default function ProductPrice({
         )}
       </div>
 
-      {/* Row 2: Green Savings Badge (matching screenshot) */}
       {isSale && (
-        <div className="inline-flex items-center gap-1.5 w-fit px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300">
+        <div className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 sm:gap-1.5 sm:px-2.5 sm:text-xs">
           <span>{formatPrice(savedAmount)} সাশ্রয়</span>
-          <span>({formatSize(String(selectedPrice.percentage_diff))}% ছাড়)</span>
+          <span>
+            ({formatSize(String(selectedPrice.percentage_diff))}% ছাড়)
+          </span>
         </div>
       )}
     </div>
