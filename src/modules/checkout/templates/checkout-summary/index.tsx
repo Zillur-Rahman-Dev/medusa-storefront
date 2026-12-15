@@ -48,6 +48,7 @@ const CheckoutSummary = ({ cart: initialCart }: { cart: HttpTypes.StoreCart | an
     ? summary.shippingTotal
     : rawShippingAmount
   const freeShippingSaved = summary.isFreeShipping && rawShippingAmount > 0 ? rawShippingAmount : 0
+  const promoPlusShippingSavings = summary.discountTotal + freeShippingSaved
   const checkoutPayableTotal = Math.max(0, summary.subtotal - summary.discountTotal + effectiveShipping)
   const totalSavingsWithShipping = summary.totalSavings + freeShippingSaved
 
@@ -195,15 +196,50 @@ const CheckoutSummary = ({ cart: initialCart }: { cart: HttpTypes.StoreCart | an
             )}
           </div>
 
+          {summary.compareAtSavings > 0 && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                পণ্য ছাড়
+              </span>
+              <span
+                className="text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums whitespace-nowrap"
+                data-testid="cart-product-discount"
+              >
+                - {formatPrice(summary.compareAtSavings)}
+              </span>
+            </div>
+          )}
+
+          {(summary.discountTotal > 0 || isPromoMutating) && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                প্রোমো ছাড়
+              </span>
+              {isPromoMutating ? (
+                <InlineSkeleton className="h-4 w-16 bg-emerald-100/90 dark:bg-emerald-900/50" />
+              ) : (
+                <span
+                  className="text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums whitespace-nowrap"
+                  data-testid="cart-promo-discount"
+                >
+                  - {formatPrice(summary.discountTotal)}
+                </span>
+              )}
+            </div>
+          )}
+
           {(totalSavingsWithShipping > 0 || isCheckoutBusy) && (
             <div className="flex items-center justify-between gap-2">
               <span className="text-emerald-700 dark:text-emerald-400 font-medium">
-                মোট সাশ্রয় হয়েছে:
-                {!isCheckoutBusy && summary.compareAtSavings > 0 && summary.discountTotal > 0 && (
-                  <span className="ml-1 text-[11px] opacity-85">
-                    (পণ্য ছাড় + প্রোমো)
-                  </span>
-                )}
+                মোট সাশ্রয় হয়েছে
+                {!isCheckoutBusy &&
+                  summary.compareAtSavings > 0 &&
+                  promoPlusShippingSavings > 0 && (
+                    <span className="ml-1 text-[11px] opacity-85">
+                      (পণ্য ছাড় + প্রোমো)
+                    </span>
+                  )}
+                :
               </span>
               {isCheckoutBusy ? (
                 <InlineSkeleton className="h-4 w-16 bg-emerald-100/90 dark:bg-emerald-900/50" />
