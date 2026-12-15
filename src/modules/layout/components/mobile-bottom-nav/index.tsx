@@ -14,6 +14,7 @@ export default function MobileBottomNav() {
   const pathname = usePathname()
   const cartCount = summary.totalItems
   const isProductPage = /^\/[^/]+\/products\/[^/]+$/.test(pathname)
+  const isCartPage = /^\/[^/]+\/cart$/.test(pathname)
 
   const handleSearchClick = (e: React.MouseEvent) => {
     e.preventDefault()
@@ -29,7 +30,7 @@ export default function MobileBottomNav() {
     openDrawer()
   }
 
-  if (isProductPage) {
+  if (isProductPage || isCartPage) {
     return null
   }
 

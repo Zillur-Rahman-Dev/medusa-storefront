@@ -20,9 +20,6 @@ import { MAX_ITEM_QUANTITY } from "@lib/util/cart-helpers"
 import { formatPrice, formatSize } from "@lib/util/money"
 import { optimizeCloudinaryUrl } from "@lib/util/media-helpers"
 import {
-  AppliedPromotionsList,
-  CollapsiblePromoInput,
-  FreeDeliveryBar,
   InlineSkeleton,
   ItemSavingsLine,
 } from "@modules/cart/components/shared"
@@ -38,18 +35,16 @@ export default function CartDropdown() {
   const {
     items,
     summary,
-    freeShippingProgress,
     isInitialLoading,
     isDrawerOpen,
     lastCartAddEvent,
     toastMessage,
     undoItem,
+    hasStockIssues,
     skeletonVariantIds,
     dimmedVariantIds,
     isSummarySkeleton,
     isSummaryDimmed,
-    isPromoMutating,
-    promoError,
     openDrawer,
     closeDrawer,
     dismissToast,
@@ -57,9 +52,6 @@ export default function CartDropdown() {
     undoLastDelete,
     updateItemQuantity,
     deleteItem,
-    applyPromoCode,
-    removePromoCode,
-    clearPromoError,
     flushSync,
   } = useCart()
 
@@ -72,6 +64,7 @@ export default function CartDropdown() {
   const lastHandledDropIdRef = useRef<number>(0)
   const dropCleanupTimersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({})
   const glowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const prevPathnameRef = useRef(pathname)
 
   useEffect(() => {
     setMounted(true)
@@ -80,6 +73,16 @@ export default function CartDropdown() {
       Object.values(dropCleanupTimersRef.current).forEach((t) => clearTimeout(t))
     }
   }, [])
+
+  // Auto-close Cart Drawer whenever route changes (e.g. clicking "কার্ট পেজ দেখুন" or browser Back)
+  useEffect(() => {
+    if (prevPathnameRef.current !== pathname) {
+      prevPathnameRef.current = pathname
+      if (isDrawerOpen) {
+        closeDrawer()
+      }
+    }
+  }, [pathname, isDrawerOpen, closeDrawer])
 
   useEffect(() => {
     if (!lastCartAddEvent || lastCartAddEvent.id === lastHandledDropIdRef.current) return
@@ -104,17 +107,23 @@ export default function CartDropdown() {
 
   const isBusyUpdating = isCheckingOut || (isCheckoutPage && isPending && isDrawerOpen)
   const hasItems = items.length > 0
-  const drawerPayableTotal = Math.max(0, summary.subtotal - summary.discountTotal)
+  const drawerPayableTotal = summary.subtotal
 
   const handleCheckoutClick = async (e: React.MouseEvent) => {
     e.preventDefault()
-    if (isCheckingOut) return
+    if (isCheckingOut || hasStockIssues) return
     setIsCheckingOut(true)
 
+    let synced = false
     try {
-      await flushSync()
+      synced = await flushSync()
     } catch (err) {
       console.error("[CartDropdown] checkout flush error:", err)
+    }
+
+    if (!synced) {
+      setIsCheckingOut(false)
+      return
     }
 
     if (isCheckoutPage) {
@@ -428,20 +437,26 @@ export default function CartDropdown() {
                 </div>
               ) : hasItems ? (
                 <>
-                  {/* Free Delivery Progress Bar (when configured in store shipping options) */}
-                  {freeShippingProgress && (
-                    <div className="px-4 pt-3 shrink-0">
-                      <FreeDeliveryBar progress={freeShippingProgress} />
-                    </div>
-                  )}
-
-                  {/* Scrollable 3-Line Item Cards */}
+                  {/* Scrollable 3-Line Item Cards (Local Zustand + Cloudflare Sync, No Promos) */}
                   <div className="flex-1 overflow-y-auto min-h-0 px-4 py-1 flex flex-col divide-y divide-zinc-100 dark:divide-zinc-800">
                     {items.map((item) => {
                       const itemKey = item.variantId || item.id
                       const isItemSkeleton =
                         item.isOptimistic || skeletonVariantIds.has(itemKey)
                       const isItemDimmed = !isItemSkeleton && dimmedVariantIds.has(itemKey)
+                      const isOutOfStock = item.inStock === false
+                      const maxStockAllowed =
+                        item.manageInventory &&
+                        !item.allowBackorder &&
+                        typeof item.inventoryQuantity === "number"
+                          ? Math.min(MAX_ITEM_QUANTITY, item.inventoryQuantity)
+                          : MAX_ITEM_QUANTITY
+                      const exceedsStock =
+                        item.manageInventory &&
+                        !item.allowBackorder &&
+                        typeof item.inventoryQuantity === "number" &&
+                        item.inventoryQuantity > 0 &&
+                        item.quantity > item.inventoryQuantity
 
                       return (
                         <div
@@ -523,7 +538,11 @@ export default function CartDropdown() {
                                 <button
                                   type="button"
                                   onClick={() => updateItemQuantity(itemKey, item.quantity + 1)}
-                                  disabled={item.quantity >= MAX_ITEM_QUANTITY || isCheckingOut}
+                                  disabled={
+                                    isOutOfStock ||
+                                    item.quantity >= maxStockAllowed ||
+                                    isCheckingOut
+                                  }
                                   className="w-6 h-6 flex items-center justify-center text-[#f26522] hover:bg-zinc-100 dark:hover:bg-zinc-700 active:scale-95 transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                                   aria-label="পরিমাণ বাড়ান"
                                 >
@@ -557,57 +576,46 @@ export default function CartDropdown() {
                               </div>
                             </div>
 
-                            {/* Line 3: Savings Amount + Promotion Tag/Logo (Exact-size Inline Skeleton when relevant) */}
-                            <ItemSavingsLine
-                              savingsAmount={item.savingsAmount}
-                              isFreeItem={item.isFreeItem}
-                              itemPromotions={item.itemPromotions}
-                              isSkeleton={
-                                isItemSkeleton &&
-                                (item.isOptimistic ||
-                                  item.savingsAmount > 0 ||
-                                  item.isFreeItem ||
-                                  item.itemPromotions.length > 0)
-                              }
-                              isDimmed={isItemDimmed}
-                            />
+                            {/* Line 3: Stock Warning (if out of stock) or Product Savings */}
+                            {!isItemSkeleton && (isOutOfStock || exceedsStock) ? (
+                              <div className="mt-1 min-h-[18px] flex items-center justify-between gap-2 text-[11px] font-semibold">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-red-600 dark:text-red-400">
+                                  {isOutOfStock
+                                    ? "স্টক শেষ — কার্ট থেকে সরান"
+                                    : `সর্বোচ্চ স্টক: ${formatSize(String(item.inventoryQuantity ?? 0))} টি`}
+                                </span>
+                              </div>
+                            ) : (
+                              <ItemSavingsLine
+                                savingsAmount={item.savingsAmount}
+                                isFreeItem={item.isFreeItem}
+                                itemPromotions={[]}
+                                isSkeleton={
+                                  isItemSkeleton &&
+                                  (item.isOptimistic || item.savingsAmount > 0)
+                                }
+                                isDimmed={isItemDimmed}
+                              />
+                            )}
                           </div>
                         </div>
                       )
                     })}
                   </div>
 
-                  {/* Compact Bottom Section: Promotions, Promo Input, Savings, Total, Checkout Button & Underlined Cart Link */}
+                  {/* Compact Bottom Section (No Promotions in Cart Drawer; Promos run exclusively on Checkout) */}
                   <div className="p-3.5 sm:p-4 border-t border-zinc-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex flex-col gap-y-2 shrink-0">
-                    {/* Applied Promotions (Separate pills; Manual has ×, Automatic has no ×) */}
-                    {(summary.promotions.length > 0 || (isSummarySkeleton && isPromoMutating)) && (
-                      <AppliedPromotionsList
-                        promotions={summary.promotions}
-                        isSkeleton={isSummarySkeleton}
-                        isDimmed={isSummaryDimmed}
-                        isMutating={isPromoMutating}
-                        onRemovePromo={removePromoCode}
-                      />
+                    {hasStockIssues && (
+                      <div className="px-2.5 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-[11px] font-semibold text-red-700 dark:text-red-300">
+                        কার্টে স্টক শেষ বা অতিরিক্ত পরিমাণ রয়েছে। চেকআউট করতে অনুগ্রহ করে ঠিক করুন।
+                      </div>
                     )}
 
-                    {/* Collapsible Promo Code Input */}
-                    <CollapsiblePromoInput
-                      onApply={applyPromoCode}
-                      isLoading={isPromoMutating}
-                      error={promoError}
-                      onClearError={clearPromoError}
-                    />
-
-                    {/* Total Savings Strip */}
-                    {(summary.totalSavings > 0 || (isSummarySkeleton && isPromoMutating)) && (
+                    {/* Product Discount Savings Strip */}
+                    {summary.compareAtSavings > 0 && (
                       <div className="flex items-center justify-between gap-2 text-xs min-h-[18px]">
                         <span className="text-emerald-700 dark:text-emerald-400 font-medium">
-                          মোট সাশ্রয় হয়েছে:
-                          {!isSummarySkeleton && summary.compareAtSavings > 0 && summary.discountTotal > 0 && (
-                            <span className="ml-1 text-[10px] opacity-80">
-                              (পণ্য ছাড় + প্রোমো)
-                            </span>
-                          )}
+                          সাশ্রয় হয়েছে:
                         </span>
                         {isSummarySkeleton ? (
                           <InlineSkeleton className="h-3.5 w-16 bg-emerald-100/90 dark:bg-emerald-900/50" />
@@ -617,7 +625,7 @@ export default function CartDropdown() {
                               isSummaryDimmed ? "opacity-50" : "opacity-100"
                             }`}
                           >
-                            {formatPrice(summary.totalSavings)}
+                            {formatPrice(summary.compareAtSavings)}
                           </span>
                         )}
                       </div>
@@ -646,8 +654,8 @@ export default function CartDropdown() {
                     <button
                       type="button"
                       onClick={handleCheckoutClick}
-                      disabled={isBusyUpdating}
-                      className="w-full h-11 rounded-xl bg-[#f26522] hover:bg-[#e05514] active:scale-[0.99] text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all shadow-md shadow-orange-500/25 cursor-pointer disabled:opacity-80 tracking-wide"
+                      disabled={isBusyUpdating || hasStockIssues}
+                      className="w-full h-11 rounded-xl bg-[#f26522] hover:bg-[#e05514] active:scale-[0.99] text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all shadow-md shadow-orange-500/25 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed tracking-wide"
                     >
                       {isBusyUpdating ? (
                         <>

@@ -41,8 +41,12 @@ export const metadata: Metadata = {
     "সুন্দরবনের খলিশা, সরিষা, কালোজিরা, লিচু, ধনে, কুসুম, বরই-বাবলা ও পাহাড়ি বুনো মৌচাকের ১০০% খাঁটি কাঁচা মধু। ল্যাব টেস্টেড ও কোনো চিনি ছাড়া শতভাগ প্রাকৃতিক।",
 }
 
-// Revalidate Home page every 10 seconds (ISR) for fast updates and maximum CDN performance
-export const revalidate = 10
+// Revalidate Home page every 5 minutes (ISR) to align with Cloudflare catalog cache
+export const revalidate = 300
+
+export async function generateStaticParams() {
+  return [{ countryCode: "bd" }]
+}
 
 const CONFIG_COLLECTION_HANDLES = new Set([
   "home-settings",

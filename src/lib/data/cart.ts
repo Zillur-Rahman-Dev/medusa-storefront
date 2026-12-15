@@ -420,6 +420,8 @@ export async function deleteLineItem(lineId: string, variantId?: string) {
 export type BatchSyncPayload = {
   clearAll?: boolean
   cartId?: string
+  regionId?: string
+  promoCodes?: string[]
   desiredItems?: Array<{ variantId: string; quantity: number }>
   deletions?: Array<{ lineId?: string; variantId?: string }>
   updates?: Array<{ lineId: string; quantity: number }>
@@ -489,6 +491,23 @@ export async function batchSyncCart(payload: BatchSyncPayload) {
 
       const existingItems = cart.items || []
       const processedVariants = new Set<string>()
+      const outOfStockVariantIds: string[] = []
+      const availableQuantities: Record<string, number> = {}
+      const stockErrors: string[] = []
+
+      const isInventoryError = (err: any) => {
+        const msg = String(
+          err?.response?.data?.message || err?.message || ""
+        ).toLowerCase()
+        return (
+          msg.includes("inventory") ||
+          msg.includes("insufficient") ||
+          msg.includes("required") ||
+          msg.includes("stock") ||
+          msg.includes("out of stock") ||
+          msg.includes("not enough")
+        )
+      }
 
       for (const srvItem of existingItems) {
         const vId = srvItem.variant_id
@@ -509,8 +528,12 @@ export async function batchSyncCart(payload: BatchSyncPayload) {
                 headers
               )
               srvItem.quantity = targetQty
-            } catch (e) {
-              console.warn(`[batchSyncCart] updateLineItem ${srvItem.id} failed:`, e)
+            } catch (e: any) {
+              console.warn(`[batchSyncCart] updateLineItem ${srvItem.id} failed:`, e?.message || e)
+              if (isInventoryError(e)) {
+                outOfStockVariantIds.push(vId)
+                stockErrors.push(e?.response?.data?.message || e?.message || "Insufficient stock")
+              }
             }
           }
         }
@@ -525,9 +548,66 @@ export async function batchSyncCart(payload: BatchSyncPayload) {
               {},
               headers
             )
-          } catch (e) {
-            console.warn(`[batchSyncCart] createLineItem for ${vId} failed:`, e)
+          } catch (e: any) {
+            console.warn(`[batchSyncCart] createLineItem for ${vId} failed:`, e?.message || e)
+            if (isInventoryError(e)) {
+              outOfStockVariantIds.push(vId)
+              stockErrors.push(e?.response?.data?.message || e?.message || "Insufficient stock")
+            }
           }
+        }
+      }
+
+      // Check live variant inventory from Medusa for any variants rejected due to stock
+      if (outOfStockVariantIds.length > 0) {
+        try {
+          const { products: liveProducts } = await sdk.client.fetch<{
+            products: HttpTypes.StoreProduct[]
+          }>(`/store/products`, {
+            method: "GET",
+            query: {
+              limit: 100,
+              region_id: payload.regionId || BANGLADESH_REGION_ID,
+              fields: "*variants,+variants.inventory_quantity,+variants.manage_inventory,+variants.allow_backorder",
+            },
+            headers,
+            cache: "no-store",
+          })
+          for (const p of liveProducts || []) {
+            for (const v of (p.variants || []) as any[]) {
+              if (outOfStockVariantIds.includes(v.id)) {
+                availableQuantities[v.id] =
+                  typeof v.inventory_quantity === "number" ? Math.max(0, v.inventory_quantity) : 0
+              }
+            }
+          }
+        } catch {}
+
+        return {
+          success: false,
+          code: "OUT_OF_STOCK",
+          outOfStockVariantIds,
+          availableQuantities,
+          error:
+            "দুঃখিত, আপনার কার্টের এক বা একাধিক পণ্যের স্টক বর্তমানে শেষ বা অপর্যাপ্ত। অনুগ্রহ করে কার্ট আপডেট করে আবার চেষ্টা করুন।",
+          cartId: cart.id,
+        }
+      }
+
+      // Apply queued manual combo promo codes (e.g. CustomCombo) cleanly during Checkout sync
+      if (Array.isArray(payload.promoCodes) && payload.promoCodes.length > 0) {
+        try {
+          const existingManualCodes = ((cart as any)?.promotions || [])
+            .filter((p: any) => !p?.is_automatic && p?.code)
+            .map((p: any) => String(p.code))
+          const mergedCodes = Array.from(
+            new Set([...existingManualCodes, ...payload.promoCodes.map((c) => c.trim()).filter(Boolean)])
+          )
+          if (mergedCodes.length > 0) {
+            await applyPromotions(mergedCodes)
+          }
+        } catch (promoErr) {
+          console.warn("[batchSyncCart] deferred promo apply warning:", promoErr)
         }
       }
     } else {

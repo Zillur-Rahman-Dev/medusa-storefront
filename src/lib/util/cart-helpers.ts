@@ -3,6 +3,7 @@ import {
   KNOWN_HONEY_IMAGES,
   resolveHoneyProductImage,
 } from "@lib/util/media-helpers"
+import type { LocalCartItem } from "@lib/store/cart-store"
 
 export { KNOWN_HONEY_IMAGES }
 export const MAX_ITEM_QUANTITY = 20
@@ -49,6 +50,10 @@ export type ConsolidatedCartItem = {
   discountPercent: number
   isFreeItem: boolean
   isOptimistic: boolean
+  inStock?: boolean
+  manageInventory?: boolean
+  inventoryQuantity?: number | null
+  allowBackorder?: boolean
   itemPromotions: AppliedPromoDisplay[]
   raw: HttpTypes.StoreCartLineItem
 }
@@ -292,6 +297,7 @@ export function consolidateCartItems(
       discountPercent,
       isFreeItem,
       isOptimistic,
+      inStock: true,
       itemPromotions: Array.from(itemPromoMap.values()),
       raw: primary,
     })
@@ -488,4 +494,141 @@ export function getFreeShippingProgress(
   }
 
   return null
+}
+
+/**
+ * Builds Cart Drawer & Cart Page view state purely from local Zustand items + Cloudflare catalog data.
+ * No promotions are calculated or shown here; all promotions run exclusively on server Checkout.
+ */
+export function buildLocalCartView(
+  localItems: LocalCartItem[],
+  variantOrder?: string[]
+): {
+  items: ConsolidatedCartItem[]
+  summary: CartSummaryData
+  hasStockIssues: boolean
+} {
+  if (!localItems || localItems.length === 0) {
+    return {
+      items: [],
+      summary: {
+        totalItems: 0,
+        subtotal: 0,
+        compareAtSavings: 0,
+        discountTotal: 0,
+        shippingTotal: 0,
+        payableTotal: 0,
+        totalSavings: 0,
+        isFreeShipping: false,
+        promotions: [],
+      },
+      hasStockIssues: false,
+    }
+  }
+
+  let totalItems = 0
+  let subtotal = 0
+  let compareAtSavings = 0
+  let hasStockIssues = false
+
+  const items: ConsolidatedCartItem[] = localItems.map((it) => {
+    const qty = Math.max(1, it.quantity || 1)
+    const unitPrice = Math.max(0, Number(it.price || 0))
+    const regularUnit =
+      typeof it.originalPrice === "number" && it.originalPrice > unitPrice
+        ? it.originalPrice
+        : unitPrice
+    const originalTotal = regularUnit * qty
+    const currentTotal = unitPrice * qty
+    const savingsAmount = Math.max(0, originalTotal - currentTotal)
+    const discountPercent =
+      originalTotal > 0 && savingsAmount > 0
+        ? Math.round((savingsAmount / originalTotal) * 100)
+        : 0
+
+    const isOutOfStock = it.inStock === false
+    const exceedsStock =
+      Boolean(it.manageInventory) &&
+      !it.allowBackorder &&
+      typeof it.inventoryQuantity === "number" &&
+      qty > it.inventoryQuantity
+    if (isOutOfStock || exceedsStock) {
+      hasStockIssues = true
+    }
+
+    totalItems += qty
+    subtotal += currentTotal
+    compareAtSavings += savingsAmount
+
+    const thumb = resolveCartItemImage({
+      thumbnail: it.thumbnail,
+      handle: it.handle,
+      title: it.title,
+    })
+
+    return {
+      id: it.variantId,
+      lineId: it.variantId,
+      lineIds: [it.variantId],
+      variantId: it.variantId,
+      title: it.title || "খাঁটি প্রাকৃতিক মধু",
+      productHandle: it.handle,
+      thumbnail: thumb,
+      images: null,
+      metadata: null,
+      variantTitle: it.variantTitle || "১ কেজি",
+      quantity: qty,
+      unitPrice,
+      originalUnitPrice: regularUnit,
+      originalTotal,
+      currentTotal,
+      savingsAmount,
+      discountPercent,
+      isFreeItem: false,
+      isOptimistic: false,
+      inStock: !isOutOfStock,
+      manageInventory: it.manageInventory,
+      inventoryQuantity: it.inventoryQuantity,
+      allowBackorder: it.allowBackorder,
+      itemPromotions: [],
+      raw: {
+        id: it.variantId,
+        variant_id: it.variantId,
+        title: it.title,
+        subtitle: it.variantTitle,
+        quantity: qty,
+        unit_price: unitPrice,
+        compare_at_unit_price: regularUnit > unitPrice ? regularUnit : null,
+        original_total: originalTotal,
+        total: currentTotal,
+      } as unknown as HttpTypes.StoreCartLineItem,
+    }
+  })
+
+  if (variantOrder && variantOrder.length > 0) {
+    items.sort((a, b) => {
+      const idxA = variantOrder.indexOf(a.variantId || a.id)
+      const idxB = variantOrder.indexOf(b.variantId || b.id)
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB
+      if (idxA !== -1) return -1
+      if (idxB !== -1) return 1
+      return 0
+    })
+  }
+
+  return {
+    items,
+    summary: {
+      totalItems,
+      subtotal,
+      compareAtSavings,
+      discountTotal: 0,
+      shippingTotal: 0,
+      payableTotal: subtotal,
+      totalSavings: compareAtSavings,
+      isFreeShipping: false,
+      promotions: [],
+    },
+    hasStockIssues,
+  }
 }

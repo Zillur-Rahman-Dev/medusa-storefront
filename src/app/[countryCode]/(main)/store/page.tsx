@@ -9,8 +9,12 @@ export const metadata: Metadata = {
   description: "সুন্দরবন ও দেশের সেরা মৌচাক থেকে সংগৃহীত ১০০% খাঁটি প্রাকৃতিক মধু।",
 }
 
-// Revalidate store page every 10 seconds (ISR) so new products & categories auto-update
-export const revalidate = 10
+// Revalidate store page every 5 minutes (ISR) so products & categories sync with Cloudflare cache
+export const revalidate = 300
+
+export async function generateStaticParams() {
+  return [{ countryCode: "bd" }]
+}
 
 type Params = {
   params: Promise<{

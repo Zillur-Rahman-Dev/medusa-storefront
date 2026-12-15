@@ -88,7 +88,7 @@ export default function ProductActions({
   }, [product.variants, options])
 
   const { quantity } = useCartItem(selectedVariant?.id, product.handle)
-  const { addItem, updateItemQuantity, deleteItem, flushSync } = useCart()
+  const { addItem, updateItemQuantity, deleteItem, flushSync, toastMessage, dismissToast } = useCart()
 
   // update the options when a variant is selected
   const setOptionValue = (optionId: string, value: string) => {
@@ -149,11 +149,13 @@ export default function ProductActions({
 
     addItem({
       variantId: selectedVariant.id,
+      productId: product.id,
       quantity: 1,
       title: product.title,
       variantTitle: selectedVariant.title || undefined,
       price: rawPrice,
-      thumbnail: product.thumbnail || product.images?.[0]?.url,
+      originalPrice: regularPrice,
+      thumbnail: selectedVariant.thumbnail || product.thumbnail || product.images?.[0]?.url,
       handle: product.handle,
       openDrawer: false,
     })
@@ -184,25 +186,32 @@ export default function ProductActions({
     if (!selectedVariant?.id || isOrdering) return
     setIsOrdering(true)
 
-    // Item not yet in cart: Optimistically update TanStack Query cache in 0ms
     if (quantity === 0) {
       addItem({
         variantId: selectedVariant.id,
+        productId: product.id,
         quantity: 1,
         title: product.title,
         variantTitle: selectedVariant.title || undefined,
         price: rawPrice,
-        thumbnail: product.thumbnail || product.images?.[0]?.url,
+        originalPrice: regularPrice,
+        thumbnail: selectedVariant.thumbnail || product.thumbnail || product.images?.[0]?.url,
         handle: product.handle,
         openDrawer: false,
       })
     }
 
-    // Flush and await full cart sync so ALL items in cart are 100% saved in Medusa before navigating
+    // Flush and await full cart sync to Medusa (Render) before navigating to Checkout
+    let synced = false
     try {
-      await flushSync()
+      synced = await flushSync()
     } catch (err) {
       console.warn("Direct checkout flush error:", err)
+    }
+
+    if (!synced) {
+      setIsOrdering(false)
+      return
     }
 
     window.location.href = `/${countryCode}/checkout`
@@ -213,6 +222,21 @@ export default function ProductActions({
     selectedVariant?.calculated_price?.calculated_amount ??
     product.variants?.[0]?.calculated_price?.calculated_amount ??
     750
+
+  const regularPrice = useMemo(() => {
+    const v = selectedVariant || product.variants?.[0]
+    const origAmt = Number(v?.calculated_price?.original_amount || 0)
+    const metaReg = Number(
+      (v?.metadata as Record<string, any>)?.regular_price ||
+        (v?.metadata as Record<string, any>)?.original_price ||
+        (product.metadata as Record<string, any>)?.regular_price ||
+        (product.metadata as Record<string, any>)?.original_price ||
+        0
+    )
+    if (origAmt > rawPrice) return origAmt
+    if (metaReg > rawPrice) return metaReg
+    return undefined
+  }, [selectedVariant, product.variants, product.metadata, rawPrice])
 
   const packagingText = useMemo(() => {
     const metaPackaging =
@@ -405,6 +429,19 @@ export default function ProductActions({
         </div>
 
         {/* Delivery & Trust Box (Global Store Policy with product-level override capability) */}
+        {toastMessage && (
+          <div className="order-3 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 text-xs font-semibold flex items-center justify-between gap-2">
+            <span>⚠️ {toastMessage}</span>
+            <button
+              type="button"
+              onClick={dismissToast}
+              className="text-xs font-bold underline cursor-pointer shrink-0"
+            >
+              বন্ধ করুন
+            </button>
+          </div>
+        )}
+
         <div className="order-4 space-y-2.5 rounded-2xl border border-zinc-200/80 bg-zinc-50 p-4 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300">
           <div className="flex items-center gap-2.5">
             <Truck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />

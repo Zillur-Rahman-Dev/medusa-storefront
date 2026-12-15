@@ -1,11 +1,10 @@
 import { sdk } from "@lib/config"
 import { HttpTypes } from "@medusajs/types"
-import { getCacheOptions } from "./cookies"
 
 export const listCategories = async (query?: Record<string, any>) => {
   const next = {
-    ...(await getCacheOptions("categories")),
-    revalidate: 60,
+    tags: ["categories"],
+    revalidate: 300,
   }
 
   const limit = query?.limit || 100
@@ -31,8 +30,8 @@ export const getCategoryByHandle = async (categoryHandle: string[]) => {
   const handle = `${categoryHandle.join("/")}`
 
   const next = {
-    ...(await getCacheOptions("categories")),
-    revalidate: 60,
+    tags: ["categories"],
+    revalidate: 300,
   }
 
   return sdk.client

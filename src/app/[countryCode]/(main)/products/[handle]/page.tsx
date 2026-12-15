@@ -4,8 +4,8 @@ import { listProducts } from "@lib/data/products"
 import { getRegion, listRegions } from "@lib/data/regions"
 import ProductTemplate from "@modules/products/templates"
 
-// Revalidate Product Detail page every 10 seconds (ISR)
-export const revalidate = 10
+// Revalidate Product Detail page every 5 minutes (ISR)
+export const revalidate = 300
 
 type Props = {
   params: Promise<{ countryCode: string; handle: string }>

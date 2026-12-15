@@ -31,11 +31,18 @@ sdk.client.fetch = async <T>(
   init?: FetchArgs
 ): Promise<T> => {
   const headers = init?.headers ?? {}
+  const isCachedPublicFetch =
+    init?.cache === "force-cache" || typeof init?.next?.revalidate === "number"
+
   let localeHeader: Record<string, string | null> | undefined
-  try {
-    localeHeader = await getLocaleHeader()
-    headers["x-medusa-locale"] ??= localeHeader["x-medusa-locale"]
-  } catch {}
+  if (!isCachedPublicFetch) {
+    try {
+      localeHeader = await getLocaleHeader()
+      if (localeHeader?.["x-medusa-locale"]) {
+        headers["x-medusa-locale"] ??= localeHeader["x-medusa-locale"]
+      }
+    } catch {}
+  }
 
   const newHeaders = {
     ...localeHeader,

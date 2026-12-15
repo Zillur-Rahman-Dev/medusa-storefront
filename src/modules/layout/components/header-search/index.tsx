@@ -7,25 +7,13 @@ import Image from "next/image"
 import { useQuery } from "@tanstack/react-query"
 import { formatPrice, formatSize } from "@lib/util/money"
 import { optimizeCloudinaryUrl } from "@lib/util/media-helpers"
+import {
+  CatalogProduct,
+  CATALOG_SYNC_QUERY_KEY,
+  fetchCatalogProducts,
+} from "@lib/util/catalog-sync"
 
-type SearchItem = {
-  id: string
-  title: string
-  handle: string
-  thumbnail?: string
-  price?: number
-  weight?: string
-  categories?: string[]
-}
-
-export const SEARCH_PRODUCTS_QUERY_KEY = ["search-products"] as const
-
-async function fetchSearchProducts(): Promise<SearchItem[]> {
-  const res = await fetch("/api/search-products")
-  if (!res.ok) return []
-  const data = await res.json()
-  return Array.isArray(data?.products) ? data.products : []
-}
+export const SEARCH_PRODUCTS_QUERY_KEY = CATALOG_SYNC_QUERY_KEY
 
 export default function HeaderSearch() {
   const [query, setQuery] = useState("")
@@ -37,11 +25,11 @@ export default function HeaderSearch() {
   const params = useParams()
   const countryCode = (params?.countryCode as string) || "bd"
 
-  // Shared TanStack Query cache across Desktop & Mobile search bars (staleTime: 2m)
-  const { data: products = [], isFetching: isLoading } = useQuery<SearchItem[]>({
+  // Shared TanStack Query cache across Search & Cart Catalog Sync (Cloudflare Edge 60s)
+  const { data: products = [], isFetching: isLoading } = useQuery<CatalogProduct[]>({
     queryKey: SEARCH_PRODUCTS_QUERY_KEY,
-    queryFn: fetchSearchProducts,
-    staleTime: 2 * 60 * 1000,
+    queryFn: fetchCatalogProducts,
+    staleTime: 60 * 1000,
     enabled: isActivated || isOpen,
     refetchOnWindowFocus: false,
   })

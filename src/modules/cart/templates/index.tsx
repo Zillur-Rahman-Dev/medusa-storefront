@@ -1,36 +1,59 @@
 "use client"
 
-import React from "react"
+import React, { useEffect, useRef } from "react"
 import { HttpTypes } from "@medusajs/types"
 import { RotateCcw, X } from "lucide-react"
-import Divider from "@modules/common/components/divider"
 import { useCart } from "@lib/hooks/use-cart"
 import EmptyCartMessage from "../components/empty-cart-message"
-import SignInPrompt from "../components/sign-in-prompt"
-import { FreeDeliveryBar, InlineSkeleton } from "../components/shared"
+import { InlineSkeleton } from "../components/shared"
 import ItemsTemplate from "./items"
 import Summary from "./summary"
 
-const CartTemplate = ({
-  customer,
-}: {
+const CartTemplate = ({}: {
   initialCart?: HttpTypes.StoreCart | null
-  customer: HttpTypes.StoreCustomer | null
+  customer?: HttpTypes.StoreCustomer | null
 }) => {
   const {
     items,
-    freeShippingProgress,
     isInitialLoading,
+    toastMessage,
     undoItem,
+    dismissToast,
     dismissUndo,
     undoLastDelete,
+    reconcileCartWithCloudflare,
   } = useCart()
+
+  const didReconcileRef = useRef(false)
+
+  // Check Cloudflare catalog for updated titles, prices, discounts, and stock when Cart Page opens
+  useEffect(() => {
+    if (isInitialLoading || didReconcileRef.current) return
+    didReconcileRef.current = true
+    if (items.length > 0) {
+      void reconcileCartWithCloudflare()
+    }
+  }, [isInitialLoading, items.length, reconcileCartWithCloudflare])
 
   const hasItems = items.length > 0
 
   return (
     <div className="py-5 sm:py-10">
       <div className="content-container" data-testid="cart-container">
+        {toastMessage && (
+          <div className="mb-4 px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 text-xs sm:text-sm font-medium flex items-center justify-between gap-3">
+            <span>⚠️ {toastMessage}</span>
+            <button
+              type="button"
+              onClick={dismissToast}
+              className="p-0.5 hover:opacity-75 cursor-pointer"
+              aria-label="বার্তা বন্ধ করুন"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
         {undoItem && (
           <div className="mb-4 px-4 py-2.5 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white text-xs sm:text-sm flex items-center justify-between gap-3">
             <span className="truncate">“{undoItem.title}” কার্ট থেকে সরানো হয়েছে</span>
@@ -79,17 +102,6 @@ const CartTemplate = ({
         ) : hasItems ? (
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-5 lg:gap-8 items-start">
             <div className="flex flex-col bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-4 sm:p-6 gap-y-4">
-              {!customer && (
-                <>
-                  <SignInPrompt />
-                  <Divider />
-                </>
-              )}
-
-              {freeShippingProgress && (
-                <FreeDeliveryBar progress={freeShippingProgress} />
-              )}
-
               <ItemsTemplate items={items} />
             </div>
 

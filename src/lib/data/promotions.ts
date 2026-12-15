@@ -1,7 +1,6 @@
 "use server"
 
 import { sdk } from "@lib/config"
-import { getCacheOptions } from "./cookies"
 
 export type StorePromotion = {
   id: string
@@ -44,8 +43,8 @@ export const listPromotions = async (
   queryParams: Record<string, string> = {}
 ): Promise<{ promotions: StorePromotion[] }> => {
   const next = {
-    ...(await getCacheOptions("promotions")),
-    revalidate: 10,
+    tags: ["promotions"],
+    revalidate: 300,
   }
 
   queryParams.fields =

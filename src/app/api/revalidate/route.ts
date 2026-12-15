@@ -79,6 +79,7 @@ export async function POST(req: NextRequest) {
         tagsToRevalidate.add("regions")
       }
       if (event.startsWith("promotion") || event.startsWith("campaign")) {
+        tagsToRevalidate.add("promotions")
         tagsToRevalidate.add("products")
       }
 

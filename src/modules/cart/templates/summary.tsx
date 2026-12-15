@@ -6,11 +6,7 @@ import { Loader2 } from "lucide-react"
 import { useParams } from "next/navigation"
 import { useCart } from "@lib/hooks/use-cart"
 import { formatPrice, formatSize } from "@lib/util/money"
-import {
-  AppliedPromotionsList,
-  CollapsiblePromoInput,
-  InlineSkeleton,
-} from "@modules/cart/components/shared"
+import { InlineSkeleton } from "@modules/cart/components/shared"
 
 const Summary = () => {
   const params = useParams()
@@ -19,23 +15,24 @@ const Summary = () => {
 
   const {
     summary,
+    hasStockIssues,
     isSummarySkeleton,
-    isPromoMutating,
-    promoError,
-    applyPromoCode,
-    removePromoCode,
-    clearPromoError,
     flushSync,
   } = useCart()
 
-  const cartPayableTotal = Math.max(0, summary.subtotal - summary.discountTotal)
+  const cartPayableTotal = summary.subtotal
 
   const handleCheckout = async () => {
-    if (isNavigating) return
+    if (isNavigating || hasStockIssues) return
     setIsNavigating(true)
+    let ok = false
     try {
-      await flushSync()
+      ok = await flushSync()
     } catch {}
+    if (!ok) {
+      setIsNavigating(false)
+      return
+    }
     window.location.href = `/${countryCode}/checkout`
   }
 
@@ -62,44 +59,6 @@ const Summary = () => {
             </span>
           )}
         </div>
-
-        {(summary.discountTotal > 0 || (isSummarySkeleton && isPromoMutating)) && (
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-emerald-700 dark:text-emerald-400 font-medium">
-              ডিসকাউন্ট
-            </span>
-            {isSummarySkeleton ? (
-              <InlineSkeleton className="h-4 w-16 bg-emerald-100/90 dark:bg-emerald-900/50" />
-            ) : (
-              <span
-                className="text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums whitespace-nowrap"
-                data-testid="cart-discount"
-              >
-                - {formatPrice(summary.discountTotal)}
-              </span>
-            )}
-          </div>
-        )}
-
-        {(summary.promotions.length > 0 || (isSummarySkeleton && isPromoMutating)) && (
-          <div className="pt-1">
-            <AppliedPromotionsList
-              promotions={summary.promotions}
-              isSkeleton={isSummarySkeleton}
-              isMutating={isPromoMutating}
-              onRemovePromo={removePromoCode}
-            />
-          </div>
-        )}
-
-        <div className="pt-1">
-          <CollapsiblePromoInput
-            onApply={applyPromoCode}
-            isLoading={isPromoMutating}
-            error={promoError}
-            onClearError={clearPromoError}
-          />
-        </div>
       </div>
 
       <div className="h-px w-full bg-zinc-200 dark:bg-zinc-800" />
@@ -120,32 +79,31 @@ const Summary = () => {
         )}
       </div>
 
-      {(summary.totalSavings > 0 || (isSummarySkeleton && isPromoMutating)) && (
-        <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 flex flex-col gap-0.5">
-          <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-semibold">
-            <span>মোট সাশ্রয় হয়েছে</span>
-            {isSummarySkeleton ? (
-              <InlineSkeleton className="h-4 w-16 bg-emerald-100/90 dark:bg-emerald-900/50" />
-            ) : (
-              <span className="font-bold tabular-nums whitespace-nowrap">
-                {formatPrice(summary.totalSavings)}
-              </span>
-            )}
-          </div>
-          {!isSummarySkeleton && summary.compareAtSavings > 0 && summary.discountTotal > 0 && (
-            <span className="text-[11px] text-emerald-700/85 dark:text-emerald-300/85 tabular-nums">
-              (পণ্য ছাড় {formatPrice(summary.compareAtSavings)} + প্রোমো {formatPrice(summary.discountTotal)})
+      {summary.compareAtSavings > 0 && (
+        <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 flex items-center justify-between gap-2 text-xs sm:text-sm font-semibold">
+          <span>সাশ্রয় হয়েছে</span>
+          {isSummarySkeleton ? (
+            <InlineSkeleton className="h-4 w-16 bg-emerald-100/90 dark:bg-emerald-900/50" />
+          ) : (
+            <span className="font-bold tabular-nums whitespace-nowrap">
+              {formatPrice(summary.compareAtSavings)}
             </span>
           )}
+        </div>
+      )}
+
+      {hasStockIssues && (
+        <div className="px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs font-semibold text-red-700 dark:text-red-300">
+          কার্টে স্টক শেষ বা অতিরিক্ত পরিমাণ রয়েছে। চেকআউট করতে অনুগ্রহ করে ঠিক করুন।
         </div>
       )}
 
       <button
         type="button"
         onClick={handleCheckout}
-        disabled={isNavigating}
+        disabled={isNavigating || hasStockIssues}
         data-testid="checkout-button"
-        className="w-full h-12 rounded-xl bg-[#f26522] hover:bg-[#e05514] active:scale-[0.99] text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all shadow-md shadow-orange-500/25 cursor-pointer disabled:opacity-80"
+        className="w-full h-12 rounded-xl bg-[#f26522] hover:bg-[#e05514] active:scale-[0.99] text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all shadow-md shadow-orange-500/25 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
       >
         {isNavigating ? (
           <>

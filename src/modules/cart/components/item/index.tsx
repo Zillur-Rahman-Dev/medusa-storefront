@@ -23,6 +23,19 @@ const Item = ({ item, type = "full" }: ItemProps) => {
 
   const itemKey = item.variantId || item.id
   const isItemSkeleton = item.isOptimistic || skeletonVariantIds.has(itemKey)
+  const isOutOfStock = item.inStock === false
+  const maxStockAllowed =
+    item.manageInventory &&
+    !item.allowBackorder &&
+    typeof item.inventoryQuantity === "number"
+      ? Math.min(MAX_ITEM_QUANTITY, item.inventoryQuantity)
+      : MAX_ITEM_QUANTITY
+  const exceedsStock =
+    item.manageInventory &&
+    !item.allowBackorder &&
+    typeof item.inventoryQuantity === "number" &&
+    item.inventoryQuantity > 0 &&
+    item.quantity > item.inventoryQuantity
   const showSavingsSkeleton =
     isItemSkeleton &&
     (item.isOptimistic ||
@@ -48,7 +61,7 @@ const Item = ({ item, type = "full" }: ItemProps) => {
       <button
         type="button"
         onClick={() => updateItemQuantity(itemKey, item.quantity + 1)}
-        disabled={item.quantity >= MAX_ITEM_QUANTITY}
+        disabled={isOutOfStock || item.quantity >= maxStockAllowed}
         className="w-6 h-6 flex items-center justify-center text-[#f26522] hover:bg-zinc-100 dark:hover:bg-zinc-700 active:scale-95 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer select-none"
         title="পরিমাণ ১ বাড়ান"
         aria-label="পরিমাণ ১ বাড়ান"
@@ -150,13 +163,23 @@ const Item = ({ item, type = "full" }: ItemProps) => {
             </div>
           </div>
 
-          {/* Line 3: Promo Tag (Left) + Savings (Right) */}
-          <ItemSavingsLine
-            savingsAmount={item.savingsAmount}
-            isFreeItem={item.isFreeItem}
-            itemPromotions={item.itemPromotions}
-            isSkeleton={showSavingsSkeleton}
-          />
+          {/* Line 3: Stock Warning OR Savings */}
+          {!isItemSkeleton && (isOutOfStock || exceedsStock) ? (
+            <div className="mt-1 min-h-[18px] flex items-center text-[11px] font-semibold">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-red-600 dark:text-red-400">
+                {isOutOfStock
+                  ? "স্টক শেষ — কার্ট থেকে সরান"
+                  : `সর্বোচ্চ স্টক: ${formatSize(String(item.inventoryQuantity ?? 0))} টি`}
+              </span>
+            </div>
+          ) : (
+            <ItemSavingsLine
+              savingsAmount={item.savingsAmount}
+              isFreeItem={item.isFreeItem}
+              itemPromotions={item.itemPromotions}
+              isSkeleton={showSavingsSkeleton}
+            />
+          )}
         </div>
       </div>
 
@@ -196,6 +219,16 @@ const Item = ({ item, type = "full" }: ItemProps) => {
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
                 {formatSize(item.variantTitle)}
               </p>
+            )}
+
+            {!isItemSkeleton && (isOutOfStock || exceedsStock) && (
+              <div className="mt-1.5 min-h-[18px]">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                  {isOutOfStock
+                    ? "স্টক শেষ — কার্ট থেকে সরান"
+                    : `সর্বোচ্চ স্টক: ${formatSize(String(item.inventoryQuantity ?? 0))} টি`}
+                </span>
+              </div>
             )}
 
             {isItemSkeleton && item.itemPromotions.length > 0 ? (
