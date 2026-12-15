@@ -1,9 +1,10 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect } from "react"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { ArrowRight } from "lucide-react"
 import HoneyProductCard, { HoneyProductItem } from "@modules/products/components/honey-product-card"
+import { useDragScroll } from "@lib/hooks/use-drag-scroll"
 
 const naturalHoneyProducts: HoneyProductItem[] = [
   {
@@ -114,16 +115,14 @@ export default function NaturalHoneySlider({
   viewAllHref = "/collections/featured-honey",
 }: NaturalHoneySliderProps) {
   const displayProducts = products && products.length > 0 ? products : naturalHoneyProducts
-  const sliderRef = useRef<HTMLDivElement>(null)
+  const {
+    containerRef: sliderRef,
+    isDragging,
+    isInteracting,
+    dragHandlers,
+  } = useDragScroll({ autoResumeDelayMs: 2000 })
   const [itemsPerView, setItemsPerView] = useState(5)
   const [activeDot, setActiveDot] = useState(0)
-  const [isInteracting, setIsInteracting] = useState(false)
-
-  // Mouse Drag state (Rock-solid scrollLeft clamping)
-  const isDownRef = useRef(false)
-  const startXRef = useRef(0)
-  const scrollLeftRef = useRef(0)
-  const hasMovedRef = useRef(false)
 
   // Responsive itemsPerView
   useEffect(() => {
@@ -181,47 +180,7 @@ export default function NaturalHoneySlider({
     }, 3500)
 
     return () => clearInterval(timer)
-  }, [isInteracting, maxIndex, itemsPerView])
-
-  // Mouse Drag handlers
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (!sliderRef.current) return
-    isDownRef.current = true
-    hasMovedRef.current = false
-    startXRef.current = e.pageX - sliderRef.current.offsetLeft
-    scrollLeftRef.current = sliderRef.current.scrollLeft
-    setIsInteracting(true)
-  }
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDownRef.current || !sliderRef.current) return
-    const x = e.pageX - sliderRef.current.offsetLeft
-    const walk = (x - startXRef.current) * 1.4 // natural drag multiplier
-    if (Math.abs(walk) > 4) {
-      hasMovedRef.current = true
-      sliderRef.current.scrollLeft = scrollLeftRef.current - walk
-    }
-  }
-
-  const handleMouseUp = () => {
-    if (!isDownRef.current) return
-    isDownRef.current = false
-    setTimeout(() => {
-      setIsInteracting(false)
-      hasMovedRef.current = false
-    }, 2000)
-  }
-
-  // Touch Swipe handlers
-  const handleTouchStart = () => {
-    setIsInteracting(true)
-  }
-
-  const handleTouchEnd = () => {
-    setTimeout(() => {
-      setIsInteracting(false)
-    }, 2000)
-  }
+  }, [isInteracting, maxIndex, itemsPerView, sliderRef])
 
   return (
     <section className="py-10 sm:py-14 bg-white dark:bg-zinc-950 transition-colors">
@@ -239,7 +198,7 @@ export default function NaturalHoneySlider({
 
           <LocalizedClientLink
             href={viewAllHref}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-amber-500 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-300 uppercase tracking-wider transition-colors"
+            className="inline-flex shrink-0 items-center gap-1.5 text-xs sm:text-sm font-bold text-amber-500 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-300 uppercase tracking-wider transition-colors"
           >
             <span>সব দেখুন</span>
             <ArrowRight className="w-4 h-4" />
@@ -252,13 +211,12 @@ export default function NaturalHoneySlider({
           <div
             ref={sliderRef}
             onScroll={handleScroll}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseUp}
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
-            className="flex overflow-x-auto scrollbar-none no-scrollbar py-2 -mx-1.5 sm:-mx-2 px-1.5 sm:px-2 select-none cursor-grab active:cursor-grabbing snap-x snap-mandatory scroll-smooth"
+            {...dragHandlers}
+            className={`flex overflow-x-auto scrollbar-none no-scrollbar py-2 -mx-1.5 sm:-mx-2 px-1.5 sm:px-2 select-none cursor-grab active:cursor-grabbing ${
+              isDragging
+                ? "[&_a]:pointer-events-none"
+                : "snap-x snap-mandatory scroll-smooth"
+            }`}
             style={{
               WebkitOverflowScrolling: "touch",
               scrollbarWidth: "none",

@@ -10,6 +10,7 @@ import { useCartItem } from "@lib/hooks/use-cart-item"
 import { useCart } from "@lib/hooks/use-cart"
 import { resolveCartItemImage } from "@lib/util/cart-helpers"
 import { optimizeCloudinaryUrl } from "@lib/util/media-helpers"
+import ProductCardBadges from "@modules/products/components/product-card-badges"
 
 const MAX_ITEM_QUANTITY = 20
 
@@ -102,31 +103,16 @@ export default function HoneyProductCard({
 
   return (
     <div className="relative flex flex-col justify-between p-3 rounded-[6px] bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 shadow-xs hover:shadow-md transition-all duration-200 group">
-      {/* Top Badges matching Image 1 */}
-      <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5">
-        {product.badge ? (
-          <span className="px-2 py-0.5 text-[10px] font-bold text-white bg-[#ea580c] rounded-[3px] shadow-2xs select-none">
-            {product.badge}
-          </span>
-        ) : (
-          <span className="px-2 py-0.5 text-[10px] font-bold text-white bg-[#ea580c] rounded-[3px] shadow-2xs select-none">
-            সেরা বিক্রিত
-          </span>
-        )}
-      </div>
-
-      {discountPercent && discountPercent > 0 && (
-        <div className="absolute top-2 right-2 z-10">
-          <span className="px-2 py-0.5 text-[10px] font-bold text-white bg-[#00a651] rounded-[3px] shadow-2xs select-none">
-            Save {discountPercent}%
-          </span>
-        </div>
-      )}
+      <ProductCardBadges
+        badge={product.badge}
+        discountPercent={discountPercent}
+      />
 
       <div>
         {/* Product Real Image from Medusa Dashboard */}
         <LocalizedClientLink
           href={`/products/${product.handle}`}
+          draggable={false}
           className="relative block aspect-square w-full rounded-[4px] overflow-hidden bg-white dark:bg-zinc-800/20 p-2 sm:p-2.5 flex items-center justify-center transition-all duration-300"
         >
           {product.thumbnail ? (
@@ -135,8 +121,9 @@ export default function HoneyProductCard({
               alt={product.title}
               fill
               unoptimized
+              draggable={false}
               sizes="(max-width: 640px) 240px, (max-width: 1024px) 300px, 360px"
-              className="object-contain p-2 transition-transform duration-500 group-hover:scale-105"
+              className="object-contain p-2 transition-transform duration-500 group-hover:scale-105 select-none"
             />
           ) : product.icon ? (
             <span className="text-5xl sm:text-6xl drop-shadow-xs select-none transition-transform duration-300 group-hover:scale-110">
@@ -153,7 +140,11 @@ export default function HoneyProductCard({
         </LocalizedClientLink>
 
         {/* Product Title */}
-        <LocalizedClientLink href={`/products/${product.handle}`} className="block mt-2.5">
+        <LocalizedClientLink
+          href={`/products/${product.handle}`}
+          draggable={false}
+          className="block mt-2.5"
+        >
           <h3 className="font-medium text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 group-hover:text-[#f26522] dark:group-hover:text-[#f26522] transition-colors line-clamp-2">
             {product.title}
           </h3>

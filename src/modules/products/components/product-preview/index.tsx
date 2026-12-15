@@ -5,6 +5,7 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import Thumbnail from "../thumbnail"
 import PreviewPrice from "./price"
 import PreviewAddToCart from "./add-to-cart"
+import ProductCardBadges from "../product-card-badges"
 import { formatSize } from "@lib/util/money"
 import { WEIGHT_OPTIONS } from "@modules/store/components/weight-filter"
 
@@ -89,20 +90,10 @@ export default function ProductPreview({
 
   return (
     <div className="relative group flex flex-col justify-between h-full bg-white dark:bg-zinc-900 p-3 rounded-[6px] border border-zinc-200/90 dark:border-zinc-800 shadow-xs hover:shadow-md hover:border-zinc-300 dark:hover:border-zinc-700 transition-all duration-200">
-      {/* Top Badges matching Image 1 */}
-      <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5">
-        <span className="px-2 py-0.5 text-[10px] font-bold text-white bg-[#ea580c] rounded-[3px] shadow-2xs select-none">
-          সেরা বিক্রিত
-        </span>
-      </div>
-
-      {activePrice?.percentage_diff && Number(activePrice.percentage_diff) > 0 && (
-        <div className="absolute top-2 right-2 z-10">
-          <span className="px-2 py-0.5 text-[10px] font-bold text-white bg-[#00a651] rounded-[3px] shadow-2xs select-none">
-            Save {activePrice.percentage_diff}%
-          </span>
-        </div>
-      )}
+      <ProductCardBadges
+        badge={(product.metadata?.badge as string) || "সেরা বিক্রিত"}
+        discountPercent={activePrice?.percentage_diff}
+      />
 
       <LocalizedClientLink
         href={
