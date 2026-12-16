@@ -1,9 +1,7 @@
 "use client"
 
-import React, { useRef } from "react"
-import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react"
-import HoneyProductCard, { HoneyProductItem } from "@modules/products/components/honey-product-card"
+import { HoneyProductItem } from "@modules/products/components/honey-product-card"
+import ProductSlider from "../product-slider"
 
 const topSellingHoneys: HoneyProductItem[] = [
   {
@@ -71,90 +69,28 @@ const topSellingHoneys: HoneyProductItem[] = [
 type TopSellingProps = {
   products?: HoneyProductItem[]
   viewAllHref?: string
+  title?: string
+  subtitle?: string
+  autoSlide?: boolean
 }
 
 export default function TopSelling({
   products,
   viewAllHref = "/collections/top-selling",
+  title = "সর্বাধিক বিক্রিত সেরা মধু",
+  subtitle = "জনপ্রিয় পছন্দ",
+  autoSlide = false,
 }: TopSellingProps) {
-  const displayProducts = products && products.length > 0 ? products : topSellingHoneys
-  const scrollRef = useRef<HTMLDivElement>(null)
-
-  const handleScroll = (direction: "left" | "right") => {
-    if (scrollRef.current) {
-      const scrollAmount = direction === "left" ? -260 : 260
-      scrollRef.current.scrollBy({ left: scrollAmount, behavior: "smooth" })
-    }
-  }
+  const displayProducts =
+    products && products.length > 0 ? products : topSellingHoneys
 
   return (
-    <section className="py-10 sm:py-14 bg-white dark:bg-zinc-950 transition-colors">
-      <div className="content-container">
-        {/* Section Header */}
-        <div className="flex items-end justify-between mb-6 pb-3 border-b border-zinc-200 dark:border-zinc-800">
-          <div>
-            <div className="text-[11px] uppercase tracking-widest text-amber-600 dark:text-amber-400 font-bold mb-1 sm:mb-2.5">
-              জনপ্রিয় পছন্দ
-            </div>
-            <h2 className="text-xl sm:text-3xl font-black text-zinc-900 dark:text-zinc-50 tracking-tight">
-              সর্বাধিক বিক্রিত সেরা মধু
-            </h2>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {/* Quick Slide Navigation for Mobile & Tablet */}
-            <div className="flex items-center gap-1 lg:hidden">
-              <button
-                type="button"
-                onClick={() => handleScroll("left")}
-                aria-label="Previous"
-                className="w-7 h-7 rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 flex items-center justify-center hover:bg-amber-50 hover:text-amber-600 active:scale-95 transition-all"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleScroll("right")}
-                aria-label="Next"
-                className="w-7 h-7 rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 flex items-center justify-center hover:bg-amber-50 hover:text-amber-600 active:scale-95 transition-all"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <LocalizedClientLink
-              href={viewAllHref}
-              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-amber-500 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-300 uppercase tracking-wider transition-colors"
-            >
-              <span>সব দেখুন</span>
-              <ArrowRight className="w-4 h-4" />
-            </LocalizedClientLink>
-          </div>
-        </div>
-
-        {/* Responsive Layout:
-            - Desktop: Exactly 5 items in a single 5-column grid (no horizontal scroll, perfectly balanced)
-            - Tablet & Mobile: Smooth horizontal swipeable row with snap (NO 2nd row on tablet or 3rd row on mobile with empty spaces!)
-        */}
-        <div
-          ref={scrollRef}
-          className="flex lg:grid lg:grid-cols-5 gap-3 sm:gap-4 overflow-x-auto lg:overflow-visible pb-4 lg:pb-0 scrollbar-none no-scrollbar snap-x snap-mandatory scroll-smooth -mx-4 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
-          style={{
-            WebkitOverflowScrolling: "touch",
-            scrollbarWidth: "none",
-            msOverflowStyle: "none",
-          }}
-        >
-          {displayProducts.slice(0, 5).map((prod) => (
-            <div
-              key={prod.id}
-              className="w-[170px] sm:w-[220px] md:w-[240px] lg:w-auto shrink-0 snap-start"
-            >
-              <HoneyProductCard product={prod} />
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
+    <ProductSlider
+      title={title}
+      subtitle={subtitle}
+      products={displayProducts}
+      viewAllHref={viewAllHref}
+      autoSlide={autoSlide}
+    />
   )
 }

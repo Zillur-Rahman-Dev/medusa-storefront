@@ -1,13 +1,14 @@
 "use client"
 
-import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { ArrowRight } from "lucide-react"
-import HoneyProductCard, { HoneyProductItem } from "@modules/products/components/honey-product-card"
+import { HoneyProductItem } from "@modules/products/components/honey-product-card"
+import ProductSlider from "../product-slider"
 
 export type HoneyShelfSection = {
   title: string
-  subtitle: string
+  subtitle?: string
+  eyebrow?: string
   handle?: string
+  autoSlide?: boolean
   products: HoneyProductItem[]
 }
 
@@ -223,48 +224,18 @@ export default function HoneyShelves({ shelves }: HoneyShelvesProps) {
   const displayShelves = shelves && shelves.length > 0 ? shelves : shelvesData
 
   return (
-    <div className="space-y-12 sm:space-y-16 py-8 sm:py-12 bg-white dark:bg-zinc-950 transition-colors">
+    <div className="py-4 sm:py-6 bg-white dark:bg-zinc-950 transition-colors">
       {displayShelves.map((shelf, shelfIdx) => (
-        <section key={shelfIdx} className="content-container">
-          {/* Header Row matching screenshot */}
-          <div className="flex items-end justify-between mb-6 pb-3 border-b border-zinc-200 dark:border-zinc-800">
-            <div>
-              <h2 className="text-lg sm:text-2xl font-black text-zinc-900 dark:text-zinc-50 tracking-tight">
-                {shelf.title}
-              </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 sm:mt-2 hidden sm:block">
-                {shelf.subtitle}
-              </p>
-            </div>
-
-            <LocalizedClientLink
-              href={shelf.handle ? `/categories/${shelf.handle}` : "/store"}
-              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-amber-500 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-300 uppercase tracking-wider transition-colors"
-            >
-              <span>সব দেখুন</span>
-              <ArrowRight className="w-4 h-4" />
-            </LocalizedClientLink>
-          </div>
-
-          {/* Exactly 5 Products Grid on Desktop; Smooth swipeable track on Mobile & Tablet */}
-          <div
-            className="flex lg:grid lg:grid-cols-5 gap-3 sm:gap-4 overflow-x-auto lg:overflow-visible pb-4 lg:pb-0 scrollbar-none no-scrollbar snap-x snap-mandatory scroll-smooth -mx-4 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
-            style={{
-              WebkitOverflowScrolling: "touch",
-              scrollbarWidth: "none",
-              msOverflowStyle: "none",
-            }}
-          >
-            {shelf.products.map((prod) => (
-              <div
-                key={prod.id}
-                className="w-[170px] sm:w-[220px] md:w-[240px] lg:w-auto shrink-0 snap-start"
-              >
-                <HoneyProductCard product={prod} />
-              </div>
-            ))}
-          </div>
-        </section>
+        <ProductSlider
+          key={shelf.handle || shelfIdx}
+          title={shelf.title}
+          subtitle={shelf.eyebrow}
+          description={shelf.subtitle}
+          products={shelf.products}
+          viewAllHref={shelf.handle ? `/categories/${shelf.handle}` : "/store"}
+          autoSlide={Boolean(shelf.autoSlide)}
+          sectionClassName="py-6 sm:py-8"
+        />
       ))}
     </div>
   )

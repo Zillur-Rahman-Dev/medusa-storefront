@@ -1,10 +1,7 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { ArrowRight } from "lucide-react"
-import HoneyProductCard, { HoneyProductItem } from "@modules/products/components/honey-product-card"
-import { useDragScroll } from "@lib/hooks/use-drag-scroll"
+import { HoneyProductItem } from "@modules/products/components/honey-product-card"
+import ProductSlider from "../product-slider"
 
 const naturalHoneyProducts: HoneyProductItem[] = [
   {
@@ -108,154 +105,28 @@ const naturalHoneyProducts: HoneyProductItem[] = [
 type NaturalHoneySliderProps = {
   products?: HoneyProductItem[]
   viewAllHref?: string
+  title?: string
+  subtitle?: string
+  autoSlide?: boolean
 }
 
 export default function NaturalHoneySlider({
   products,
   viewAllHref = "/collections/featured-honey",
+  title = "১০০% খাঁটি ও প্রাকৃতিক মধু",
+  subtitle = "প্রকৃতির সেরা উপহার",
+  autoSlide = false,
 }: NaturalHoneySliderProps) {
-  const displayProducts = products && products.length > 0 ? products : naturalHoneyProducts
-  const {
-    containerRef: sliderRef,
-    isDragging,
-    isInteracting,
-    dragHandlers,
-  } = useDragScroll({ autoResumeDelayMs: 2000 })
-  const [itemsPerView, setItemsPerView] = useState(5)
-  const [activeDot, setActiveDot] = useState(0)
-
-  // Responsive itemsPerView
-  useEffect(() => {
-    const update = () => {
-      if (typeof window === "undefined") return
-      if (window.innerWidth >= 1024) setItemsPerView(5)
-      else if (window.innerWidth >= 768) setItemsPerView(3)
-      else setItemsPerView(2)
-    }
-    update()
-    window.addEventListener("resize", update)
-    return () => window.removeEventListener("resize", update)
-  }, [])
-
-  const maxIndex = Math.max(0, displayProducts.length - itemsPerView)
-  const totalDots = maxIndex > 0 ? Math.min(maxIndex + 1, 6) : 0
-
-  // Track active dot on scroll
-  const handleScroll = () => {
-    if (!sliderRef.current || totalDots <= 1) return
-    const { scrollLeft, scrollWidth, clientWidth } = sliderRef.current
-    const maxScroll = scrollWidth - clientWidth
-    if (maxScroll <= 0) return
-
-    const progress = Math.max(0, Math.min(1, scrollLeft / maxScroll))
-    const currentDot = Math.min(Math.round(progress * (totalDots - 1)), totalDots - 1)
-    setActiveDot(currentDot)
-  }
-
-  // Scroll to dot
-  const scrollToDot = (dotIdx: number) => {
-    if (!sliderRef.current || totalDots <= 1) return
-    const { scrollWidth, clientWidth } = sliderRef.current
-    const maxScroll = scrollWidth - clientWidth
-    const targetScroll = (dotIdx / (totalDots - 1)) * maxScroll
-    sliderRef.current.scrollTo({ left: targetScroll, behavior: "smooth" })
-  }
-
-  // Continuous Auto-slide every 3.5 seconds
-  useEffect(() => {
-    if (isInteracting || maxIndex <= 0) return
-
-    const timer = setInterval(() => {
-      if (!sliderRef.current) return
-      const { scrollLeft, scrollWidth, clientWidth } = sliderRef.current
-      const maxScroll = scrollWidth - clientWidth
-      if (maxScroll <= 10) return // All items visible on desktop, no need to scroll
-
-      const cardWidth = clientWidth / itemsPerView
-      let nextLeft = scrollLeft + cardWidth
-      if (nextLeft >= maxScroll - 5) {
-        nextLeft = 0 // loop back smoothly
-      }
-      sliderRef.current.scrollTo({ left: nextLeft, behavior: "smooth" })
-    }, 3500)
-
-    return () => clearInterval(timer)
-  }, [isInteracting, maxIndex, itemsPerView, sliderRef])
+  const displayProducts =
+    products && products.length > 0 ? products : naturalHoneyProducts
 
   return (
-    <section className="py-10 sm:py-14 bg-white dark:bg-zinc-950 transition-colors">
-      <div className="content-container">
-        {/* Section Header */}
-        <div className="flex items-end justify-between mb-6 pb-3 border-b border-zinc-200 dark:border-zinc-800">
-          <div>
-            <div className="text-[11px] uppercase tracking-widest text-amber-600 dark:text-amber-400 font-bold mb-1 sm:mb-2.5">
-              প্রকৃতির সেরা উপহার
-            </div>
-            <h2 className="text-xl sm:text-3xl font-black text-zinc-900 dark:text-zinc-50 tracking-tight">
-              ১০০% খাঁটি ও প্রাকৃতিক মধু
-            </h2>
-          </div>
-
-          <LocalizedClientLink
-            href={viewAllHref}
-            className="inline-flex shrink-0 items-center gap-1.5 text-xs sm:text-sm font-bold text-amber-500 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-300 uppercase tracking-wider transition-colors"
-          >
-            <span>সব দেখুন</span>
-            <ArrowRight className="w-4 h-4" />
-          </LocalizedClientLink>
-        </div>
-
-        {/* Carousel Slider Container (Side buttons removed - Drag & Auto-slide enabled) */}
-        <div className="relative">
-          {/* Scroll Container: Bounded strictly by browser (never shifts or leaves empty blank spaces!) */}
-          <div
-            ref={sliderRef}
-            onScroll={handleScroll}
-            {...dragHandlers}
-            className={`flex items-stretch overflow-x-auto scrollbar-none no-scrollbar py-2 -mx-1.5 sm:-mx-2 px-1.5 sm:px-2 select-none cursor-grab active:cursor-grabbing ${
-              isDragging
-                ? "[&_a]:pointer-events-none"
-                : "snap-x snap-mandatory scroll-smooth"
-            }`}
-            style={{
-              WebkitOverflowScrolling: "touch",
-              scrollbarWidth: "none",
-              msOverflowStyle: "none",
-            }}
-          >
-            {displayProducts.map((prod) => (
-              <div
-                key={prod.id}
-                className="w-1/2 sm:w-1/2 md:w-1/3 lg:w-1/5 shrink-0 px-1.5 sm:px-2 snap-start flex flex-col"
-              >
-                <HoneyProductCard product={prod} />
-              </div>
-            ))}
-          </div>
-
-          {/* Bottom Pagination Dots (Preserved below products) */}
-          {totalDots > 1 && (
-            <div className="mt-8 flex items-center justify-center gap-2">
-              {[...Array(totalDots)].map((_, dotIdx) => {
-                const isActive = dotIdx === activeDot
-                return (
-                  <button
-                    key={dotIdx}
-                    type="button"
-                    onClick={() => scrollToDot(dotIdx)}
-                    aria-label={`Go to slide ${dotIdx + 1}`}
-                    className={`transition-all duration-300 ${
-                      isActive
-                        ? "w-8 h-2.5 rounded-full bg-amber-500 shadow-sm"
-                        : "w-2.5 h-2.5 rounded-full border-2 border-amber-500 bg-transparent hover:bg-amber-400/20"
-                    }`}
-                  />
-                )
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-    </section>
+    <ProductSlider
+      title={title}
+      subtitle={subtitle}
+      products={displayProducts}
+      viewAllHref={viewAllHref}
+      autoSlide={autoSlide}
+    />
   )
 }

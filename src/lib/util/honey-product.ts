@@ -1,6 +1,29 @@
 import { HttpTypes } from "@medusajs/types"
 import { HoneyProductItem } from "@modules/products/components/honey-product-card"
 
+/**
+ * Resolves the top-left product card badge in priority order:
+ * product.metadata.badge -> product.type.value -> fallbackBadge.
+ */
+export function resolveProductBadge(
+  product: HttpTypes.StoreProduct,
+  fallbackBadge?: string
+): string | undefined {
+  const metaBadge =
+    typeof product.metadata?.badge === "string"
+      ? product.metadata.badge.trim()
+      : ""
+  if (metaBadge) return metaBadge
+
+  const typeBadge =
+    typeof product.type?.value === "string" ? product.type.value.trim() : ""
+  if (typeBadge) return typeBadge
+
+  const cleanFallback =
+    typeof fallbackBadge === "string" ? fallbackBadge.trim() : ""
+  return cleanFallback || undefined
+}
+
 export function mapMedusaProductToHoneyItem(
   product: HttpTypes.StoreProduct,
   fallbackBadge?: string
@@ -43,11 +66,8 @@ export function mapMedusaProductToHoneyItem(
     product.images?.[0]?.url ||
     null
 
-  // Badge: prioritize product metadata badge, or fallback badge
-  const badge =
-    (product.metadata?.badge as string) ||
-    fallbackBadge ||
-    undefined
+  // Badge: prioritize product metadata badge -> product type -> fallback badge
+  const badge = resolveProductBadge(product, fallbackBadge)
 
   return {
     id: product.id,

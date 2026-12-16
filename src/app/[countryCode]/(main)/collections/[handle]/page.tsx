@@ -83,7 +83,7 @@ export default async function CollectionPage(props: Props) {
       queryParams: {
         limit: 100,
         fields:
-          "*categories,*collection,*thumbnail,*images,*variants,*variants.calculated_price",
+          "*categories,*collection,*type,*thumbnail,*images,*variants,*variants.calculated_price,+metadata",
       },
       countryCode,
     }),
