@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from "react"
 import { Sparkles } from "lucide-react"
 import { HoneyProductItem } from "@modules/products/components/honey-product-card"
 import { useCart } from "@lib/hooks/use-cart"
+import { useDragScroll } from "@lib/hooks/use-drag-scroll"
 import VideoReelCard from "./video-reel-card"
 import {
   parseVideoSource,
@@ -31,7 +32,11 @@ export default function VideoReels({
   metadata,
 }: VideoReelsProps) {
   const sectionRef = useRef<HTMLElement>(null)
-  const sliderRef = useRef<HTMLDivElement>(null)
+  const {
+    containerRef: sliderRef,
+    isDragging,
+    dragHandlers,
+  } = useDragScroll()
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({})
   const wasPlayingBeforeScrollRef = useRef<boolean>(false)
   const { addItem } = useCart()
@@ -237,7 +242,10 @@ export default function VideoReels({
 
         <div
           ref={sliderRef}
-          className="flex gap-3 sm:gap-4 overflow-x-auto no-scrollbar scroll-smooth snap-x snap-mandatory pb-3 pt-1 px-1 -mx-1"
+          {...dragHandlers}
+          className={`flex gap-3 sm:gap-4 overflow-x-auto no-scrollbar pb-3 pt-1 px-1 -mx-1 select-none cursor-grab active:cursor-grabbing ${
+            isDragging ? "" : "scroll-smooth snap-x snap-mandatory"
+          }`}
         >
           {activeReels.map((reel, idx) => (
             <VideoReelCard
