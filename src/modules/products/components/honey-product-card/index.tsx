@@ -102,7 +102,7 @@ export default function HoneyProductCard({
       : null
 
   return (
-    <div className="relative flex flex-col justify-between p-3 rounded-[6px] bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 shadow-xs hover:shadow-md transition-all duration-200 group">
+    <div className="relative h-full flex flex-col justify-between p-3 rounded-[6px] bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 shadow-xs hover:shadow-md transition-all duration-200 group">
       <ProductCardBadges
         badge={product.badge}
         discountPercent={discountPercent}
@@ -145,7 +145,7 @@ export default function HoneyProductCard({
           draggable={false}
           className="block mt-2.5"
         >
-          <h3 className="font-medium text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 group-hover:text-[#f26522] dark:group-hover:text-[#f26522] transition-colors line-clamp-2">
+          <h3 className="font-medium text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 group-hover:text-[#f26522] dark:group-hover:text-[#f26522] transition-colors line-clamp-2 min-h-[2rem] sm:min-h-[2.5rem]">
             {product.title}
           </h3>
         </LocalizedClientLink>

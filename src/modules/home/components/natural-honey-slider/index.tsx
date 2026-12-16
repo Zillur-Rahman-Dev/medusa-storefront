@@ -212,7 +212,7 @@ export default function NaturalHoneySlider({
             ref={sliderRef}
             onScroll={handleScroll}
             {...dragHandlers}
-            className={`flex overflow-x-auto scrollbar-none no-scrollbar py-2 -mx-1.5 sm:-mx-2 px-1.5 sm:px-2 select-none cursor-grab active:cursor-grabbing ${
+            className={`flex items-stretch overflow-x-auto scrollbar-none no-scrollbar py-2 -mx-1.5 sm:-mx-2 px-1.5 sm:px-2 select-none cursor-grab active:cursor-grabbing ${
               isDragging
                 ? "[&_a]:pointer-events-none"
                 : "snap-x snap-mandatory scroll-smooth"
@@ -226,7 +226,7 @@ export default function NaturalHoneySlider({
             {displayProducts.map((prod) => (
               <div
                 key={prod.id}
-                className="w-1/2 sm:w-1/2 md:w-1/3 lg:w-1/5 shrink-0 px-1.5 sm:px-2 snap-start"
+                className="w-1/2 sm:w-1/2 md:w-1/3 lg:w-1/5 shrink-0 px-1.5 sm:px-2 snap-start flex flex-col"
               >
                 <HoneyProductCard product={prod} />
               </div>
