@@ -7,6 +7,7 @@ import { isEqual } from "lodash"
 import { useParams, usePathname, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import ProductPrice from "../product-price"
+import StockNotifyBox from "../stock-notify-box"
 import { t } from "@lib/locales"
 import {
   ShoppingBag,
@@ -328,73 +329,92 @@ export default function ProductActions({
 
         {/* 4-Button Grid (2 columns on both mobile & desktop) */}
         <div className="order-3 grid grid-cols-2 gap-2 pt-1 sm:gap-2.5">
-          {/* 1. Add To Cart Button (Transforms to Stepper when quantity > 0) */}
-          {quantity > 0 ? (
-            <div className="w-full h-11 sm:h-12 flex items-center rounded-[4px] overflow-hidden border border-[#f26522] shadow-2xs bg-white dark:bg-zinc-900">
-              <button
-                type="button"
-                onClick={handleDecrement}
-                disabled={isOrdering}
-                className="w-12 h-full flex items-center justify-center bg-[#f26522] hover:bg-[#0d2e26] active:scale-95 text-white font-bold text-lg select-none transition-colors duration-150 cursor-pointer"
-                aria-label="পরিমাণ কমান"
-              >
-                -
-              </button>
-              <span className="flex-1 h-full flex items-center justify-center bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 font-bold text-sm sm:text-base select-none border-x border-[#f26522]/30">
-                {formatSize(String(quantity))}
-              </span>
-              <button
-                type="button"
-                onClick={handleIncrement}
-                disabled={isOrdering || quantity >= MAX_ITEM_QUANTITY}
-                className="w-12 h-full flex items-center justify-center bg-[#f26522] hover:bg-[#0d2e26] active:scale-95 text-white font-bold text-lg select-none transition-colors duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                aria-label="পরিমাণ বাড়ান"
-                title={
-                  quantity >= MAX_ITEM_QUANTITY
-                    ? "সর্বোচ্চ ২০টি পণ্য যোগ করা যাবে"
-                    : "পরিমাণ বাড়ান"
-                }
-              >
-                +
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              disabled={
-                !inStock ||
-                !selectedVariant ||
-                !!disabled ||
-                isOrdering ||
-                !isValidVariant
+          {!inStock && !!selectedVariant && isValidVariant ? (
+            <StockNotifyBox
+              productId={product.id}
+              productTitle={product.title}
+              productHandle={product.handle}
+              variantId={selectedVariant.id}
+              variantTitle={
+                selectedVariant.title &&
+                !["default variant", "default option", "ডিফল্ট"].includes(
+                  selectedVariant.title.toLowerCase().trim()
+                )
+                  ? formatSizeInBengali(selectedVariant.title)
+                  : undefined
               }
-              className="w-full h-11 sm:h-12 px-4 rounded-[4px] font-semibold text-sm sm:text-base border border-[#f26522] bg-white dark:bg-zinc-900 text-[#f26522] hover:bg-[#f26522] hover:text-white transition-colors duration-150 flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60 cursor-pointer shadow-2xs"
-            >
-              <ShoppingCart className="w-5 h-5 text-inherit" />
-              <span>কার্টে যোগ করুন</span>
-            </button>
-          )}
+            />
+          ) : (
+            <>
+              {/* 1. Add To Cart Button (Transforms to Stepper when quantity > 0) */}
+              {quantity > 0 ? (
+                <div className="w-full h-11 sm:h-12 flex items-center rounded-[4px] overflow-hidden border border-[#f26522] shadow-2xs bg-white dark:bg-zinc-900">
+                  <button
+                    type="button"
+                    onClick={handleDecrement}
+                    disabled={isOrdering}
+                    className="w-12 h-full flex items-center justify-center bg-[#f26522] hover:bg-[#0d2e26] active:scale-95 text-white font-bold text-lg select-none transition-colors duration-150 cursor-pointer"
+                    aria-label="পরিমাণ কমান"
+                  >
+                    -
+                  </button>
+                  <span className="flex-1 h-full flex items-center justify-center bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 font-bold text-sm sm:text-base select-none border-x border-[#f26522]/30">
+                    {formatSize(String(quantity))}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleIncrement}
+                    disabled={isOrdering || quantity >= MAX_ITEM_QUANTITY}
+                    className="w-12 h-full flex items-center justify-center bg-[#f26522] hover:bg-[#0d2e26] active:scale-95 text-white font-bold text-lg select-none transition-colors duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    aria-label="পরিমাণ বাড়ান"
+                    title={
+                      quantity >= MAX_ITEM_QUANTITY
+                        ? "সর্বোচ্চ ২০টি পণ্য যোগ করা যাবে"
+                        : "পরিমাণ বাড়ান"
+                    }
+                  >
+                    +
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleAddToCart}
+                  disabled={
+                    !inStock ||
+                    !selectedVariant ||
+                    !!disabled ||
+                    isOrdering ||
+                    !isValidVariant
+                  }
+                  className="w-full h-11 sm:h-12 px-4 rounded-[4px] font-semibold text-sm sm:text-base border border-[#f26522] bg-white dark:bg-zinc-900 text-[#f26522] hover:bg-[#f26522] hover:text-white transition-colors duration-150 flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60 cursor-pointer shadow-2xs"
+                >
+                  <ShoppingCart className="w-5 h-5 text-inherit" />
+                  <span>কার্টে যোগ করুন</span>
+                </button>
+              )}
 
-          {/* 2. Direct Order Button (Top-Right: Warm Amber matching "পণ্যের বিবরণ ও তথ্য" tab) */}
-          <button
-            type="button"
-            onClick={handleDirectCheckout}
-            disabled={!inStock || !selectedVariant || isOrdering}
-            className="w-full h-11 sm:h-12 px-4 rounded-[4px] font-semibold text-sm sm:text-base bg-[#f26522] hover:bg-[#d9531e] text-white shadow-xs transition-colors flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
-          >
-            {isOrdering ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin text-white" />
-                <span>চেকআউটে নেওয়া হচ্ছে...</span>
-              </>
-            ) : (
-              <>
-                <ShoppingBag className="w-4 h-4 text-white" />
-                <span>অর্ডার করুন</span>
-              </>
-            )}
-          </button>
+              {/* 2. Direct Order Button (Top-Right: Warm Amber matching "পণ্যের বিবরণ ও তথ্য" tab) */}
+              <button
+                type="button"
+                onClick={handleDirectCheckout}
+                disabled={!inStock || !selectedVariant || isOrdering}
+                className="w-full h-11 sm:h-12 px-4 rounded-[4px] font-semibold text-sm sm:text-base bg-[#f26522] hover:bg-[#d9531e] text-white shadow-xs transition-colors flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+              >
+                {isOrdering ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-white" />
+                    <span>চেকআউটে নেওয়া হচ্ছে...</span>
+                  </>
+                ) : (
+                  <>
+                    <ShoppingBag className="w-4 h-4 text-white" />
+                    <span>অর্ডার করুন</span>
+                  </>
+                )}
+              </button>
+            </>
+          )}
 
           {/* 3. WhatsApp Order Button (Bottom-Left: WhatsApp Vibrant Green) */}
           <a

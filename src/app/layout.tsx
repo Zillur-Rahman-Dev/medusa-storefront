@@ -70,10 +70,10 @@ export default function RootLayout(props: { children: React.ReactNode }) {
           }}
         />
 
-        {/* Microsoft Clarity (Session Recording & Heatmaps) */}
+        {/* Microsoft Clarity (Session Recording & Heatmaps - deferred for LCP speed) */}
         <Script
           id="microsoft-clarity"
-          strategy="afterInteractive"
+          strategy="lazyOnload"
           dangerouslySetInnerHTML={{
             __html: `
               (function(c,l,a,r,i,t,y){

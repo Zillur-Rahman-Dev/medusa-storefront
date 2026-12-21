@@ -28,6 +28,7 @@ import {
   CATALOG_SYNC_QUERY_KEY,
   fetchCatalogProducts,
 } from "@lib/util/catalog-sync"
+import { trackAddToCart } from "@lib/util/analytics"
 
 export const CART_QUERY_KEY = ["cart"] as const
 
@@ -234,6 +235,15 @@ export function CartProvider({
 
       if (result.added) {
         emitFloatingCartDrop(result.delta)
+        trackAddToCart([
+          {
+            item_id: input.productId || input.variantId,
+            item_name: input.title || "খাঁটি প্রাকৃতিক মধু",
+            item_variant: input.variantTitle,
+            price: Number(input.price) || 0,
+            quantity: result.delta > 0 ? result.delta : 1,
+          },
+        ])
         if (!hadItemBefore) {
           setIsBadgePulsing(true)
           if (badgeTimerRef.current) clearTimeout(badgeTimerRef.current)
@@ -262,6 +272,15 @@ export function CartProvider({
 
       if (addedCount > 0) {
         emitFloatingCartDrop(addedCount)
+        trackAddToCart(
+          inputs.map((inp) => ({
+            item_id: inp.productId || inp.variantId,
+            item_name: inp.title || "খাঁটি প্রাকৃতিক মধু",
+            item_variant: inp.variantTitle,
+            price: Number(inp.price) || 0,
+            quantity: Math.max(1, Number(inp.quantity) || 1),
+          }))
+        )
         setIsBadgePulsing(true)
         if (badgeTimerRef.current) clearTimeout(badgeTimerRef.current)
         badgeTimerRef.current = setTimeout(() => setIsBadgePulsing(false), 550)
@@ -307,6 +326,20 @@ export function CartProvider({
       }
       if (result.delta > 0) {
         emitFloatingCartDrop(result.delta)
+        const updated = useCartStore
+          .getState()
+          .items.find((it) => it.variantId === variantIdOrLineId)
+        if (updated) {
+          trackAddToCart([
+            {
+              item_id: updated.productId || updated.variantId,
+              item_name: updated.title,
+              item_variant: updated.variantTitle,
+              price: updated.price,
+              quantity: result.delta,
+            },
+          ])
+        }
       }
     },
     [emitFloatingCartDrop, showToast]

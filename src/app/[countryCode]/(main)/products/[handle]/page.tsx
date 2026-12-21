@@ -2,6 +2,7 @@ import { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { listProducts } from "@lib/data/products"
 import { getRegion, listRegions } from "@lib/data/regions"
+import { getBaseURL } from "@lib/util/env"
 import ProductTemplate from "@modules/products/templates"
 
 // Revalidate Product Detail page every 5 minutes (ISR)
@@ -138,6 +139,17 @@ export default async function ProductPage(props: Props) {
   const productPrice =
     pricedProduct.variants?.[0]?.calculated_price?.calculated_amount || 750
 
+  const hasAvailableVariant =
+    !pricedProduct.variants?.length ||
+    pricedProduct.variants.some(
+      (v) =>
+        !v.manage_inventory ||
+        v.allow_backorder ||
+        (v.inventory_quantity || 0) > 0
+    )
+
+  const baseUrl = getBaseURL().replace(/\/+$/, "")
+
   // Google Rich Results / Product Schema JSON-LD
   const jsonLd = {
     "@context": "https://schema.org",
@@ -155,8 +167,10 @@ export default async function ProductPage(props: Props) {
       "@type": "Offer",
       priceCurrency: "BDT",
       price: productPrice,
-      availability: "https://schema.org/InStock",
-      url: `https://medusa-storefront-drab-psi.vercel.app/${params.countryCode}/products/${params.handle}`,
+      availability: hasAvailableVariant
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock",
+      url: `${baseUrl}/${params.countryCode}/products/${params.handle}`,
     },
   }
 

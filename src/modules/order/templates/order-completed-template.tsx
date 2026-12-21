@@ -9,6 +9,7 @@ import OrderDetails from "@modules/order/components/order-details"
 import ShippingDetails from "@modules/order/components/shipping-details"
 import PaymentDetails from "@modules/order/components/payment-details"
 import ClearCartOnMount from "@modules/order/components/clear-cart-on-mount"
+import OrderPurchaseTracker from "@modules/order/components/order-purchase-tracker"
 import { HttpTypes } from "@medusajs/types"
 
 type OrderCompletedTemplateProps = {
@@ -21,10 +22,28 @@ export default async function OrderCompletedTemplate({
   const cookies = await nextCookies()
 
   const isOnboarding = cookies.get("_medusa_onboarding")?.value === "true"
+  const orderItems = (order.items || []).map((item) => ({
+    item_id: item.product_id || item.variant_id || item.id,
+    item_name: item.product_title || item.title || "খাঁটি প্রাকৃতিক মধু",
+    item_variant: item.variant_title || undefined,
+    price: Number(item.unit_price || 0),
+    quantity: Number(item.quantity || 1),
+  }))
+  const orderCoupons = ((order as any).promotions || [])
+    .map((p: any) => p?.code)
+    .filter(Boolean)
+    .join(",")
 
   return (
     <div className="py-6 min-h-[calc(100vh-64px)]">
       <ClearCartOnMount />
+      <OrderPurchaseTracker
+        orderId={order.id}
+        total={Number(order.total ?? order.item_total ?? 0)}
+        shippingTotal={Number(order.shipping_total ?? 0)}
+        coupon={orderCoupons || undefined}
+        items={orderItems}
+      />
       <div className="content-container flex flex-col justify-center items-center gap-y-10 max-w-4xl h-full w-full">
         {isOnboarding && <OnboardingCta orderId={order.id} />}
         <div

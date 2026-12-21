@@ -9,8 +9,9 @@ import { Container, Heading, clx } from "@medusajs/ui"
 import Input from "@modules/common/components/input"
 import MedusaRadio from "@modules/common/components/radio"
 import { mapKeys } from "lodash"
-import React, { useActionState, useEffect, useMemo, useState } from "react"
+import React, { useActionState, useEffect, useMemo, useRef, useState } from "react"
 import AddressSelect from "../address-select"
+import { trackBeginCheckout } from "@lib/util/analytics"
 
 type OneStepCheckoutProps = {
   cart: HttpTypes.StoreCart
@@ -75,6 +76,27 @@ const OneStepCheckout: React.FC<OneStepCheckoutProps> = ({
       void selectShippingMethod(cart.id, defaultShippingId).catch(() => {})
     }
   }, [defaultShippingId, cart.shipping_methods?.length, cart.id, selectShippingMethod])
+
+  const beginCheckoutTrackedRef = useRef(false)
+  useEffect(() => {
+    if (beginCheckoutTrackedRef.current || !cart?.items?.length) return
+    beginCheckoutTrackedRef.current = true
+    const promoCodes = (cart.promotions || [])
+      .map((p: any) => p?.code)
+      .filter(Boolean)
+      .join(",")
+    trackBeginCheckout({
+      value: Number(cart.total ?? cart.item_total ?? 0),
+      coupon: promoCodes || undefined,
+      items: cart.items.map((item) => ({
+        item_id: item.product_id || item.variant_id || item.id,
+        item_name: item.product_title || item.title || "খাঁটি প্রাকৃতিক মধু",
+        item_variant: item.variant_title || undefined,
+        price: Number(item.unit_price || 0),
+        quantity: Number(item.quantity || 1),
+      })),
+    })
+  }, [cart])
 
   const countriesInRegion = useMemo(
     () => cart?.region?.countries?.map((c) => c.iso_2),

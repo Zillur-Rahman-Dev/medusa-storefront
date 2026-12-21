@@ -11,6 +11,7 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import ProductActionsWrapper from "./product-actions-wrapper"
 import { ChevronRight, Home } from "lucide-react"
 import { ReviewsSection } from "@modules/reviews"
+import ProductViewTracker from "@modules/products/components/product-view-tracker"
 
 type ProductTemplateProps = {
   product: HttpTypes.StoreProduct
@@ -30,9 +31,17 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
   }
 
   const shortDescription = getProductSubtitle(product)
+  const firstVariant = product.variants?.[0]
+  const viewPrice = Number(firstVariant?.calculated_price?.calculated_amount || 0)
 
   return (
     <div className="bg-white dark:bg-zinc-950 transition-colors">
+      <ProductViewTracker
+        id={product.id}
+        title={product.title}
+        variantTitle={firstVariant?.title || undefined}
+        price={viewPrice}
+      />
       <div className="content-container py-6">
         {/* Dynamic Breadcrumb Navigation */}
         <nav
