@@ -3,11 +3,7 @@ import React from "react"
 
 import Hero from "@modules/home/components/hero"
 import FeaturedCategories from "@modules/home/components/featured-categories"
-import TopSelling from "@modules/home/components/top-selling"
 import TrustBadges from "@modules/home/components/trust-badges"
-import NaturalHoneySlider from "@modules/home/components/natural-honey-slider"
-import HoneyShelves from "@modules/home/components/honey-shelves"
-import AllHoneyGrid from "@modules/home/components/all-honey-grid"
 import Testimonials from "@modules/home/components/testimonials"
 import FAQ from "@modules/home/components/faq"
 import DynamicSectionRenderer, {
@@ -79,12 +75,9 @@ const DEFAULT_HOME_SECTIONS = [
   "custom_combo",
   "buy_x_get_y",
   "campaigns",
-  "top_selling",
+  "product_sliders",
   "trust_badges",
-  "natural_honey",
-  "honey_shelves",
-  "product_sections",
-  "all_products",
+  "product_grids",
   "testimonials",
   "faq",
 ]
@@ -95,8 +88,9 @@ const SECTION_ALIASES: Record<string, string> = {
   dynamic_campaigns: "campaigns",
   dynamic_sections: "campaigns",
   dynamic_products: "product_sections",
-  product_sliders: "product_sections",
-  product_grids: "product_sections",
+  product_slider: "product_sliders",
+  product_grid: "product_grids",
+  natural_honey: "featured_honey",
   bundle_combo: "combo_offer",
   combo: "combo_offer",
   mix_and_match: "custom_combo",
@@ -104,8 +98,9 @@ const SECTION_ALIASES: Record<string, string> = {
   buyx_gety: "buy_x_get_y",
   bxgy: "buy_x_get_y",
   buy_get: "buy_x_get_y",
-  all_honey: "all_products",
-  products: "all_products",
+  all_honey: "product_grids",
+  all_products: "product_grids",
+  products: "product_grids",
 }
 
 function parseHomeSectionsOrder(rawValue?: unknown): string[] {
@@ -309,16 +304,11 @@ function resolvePromotionSectionData(
 
 export default async function Home() {
   let allHoneyItems: HoneyProductItem[] = []
-  let featuredProducts: HoneyProductItem[] = []
-  let topSellingProducts: HoneyProductItem[] = []
-  let shelves: any[] = []
   let liveCategories: any[] = []
   let liveCollections: any[] = []
   let livePromotions: StorePromotion[] = []
   let dynamicCollections: DynamicCollectionItem[] = []
   let dynamicProductSections: DynamicProductSectionItem[] = []
-  let featuredAutoSlide = false
-  let topSellingAutoSlide = false
 
   const comboOfferSections: ResolvedComboProps[] = []
   const customComboSections: ResolvedComboProps[] = []
@@ -369,109 +359,6 @@ export default async function Home() {
 
     if (allRawProducts && allRawProducts.length > 0) {
       allHoneyItems = allRawProducts.map((p) => mapMedusaProductToHoneyItem(p))
-
-      // 1. Featured Collection (Slider: "১০০% খাঁটি ও প্রাকৃতিক মধু" -> collection: featured-honey)
-      const featuredCollection = liveCollections.find(
-        (col) =>
-          col.handle === "featured-honey" ||
-          col.id === "pcol_01M6ZE4FSD4EBN2S7X6MSZWENT"
-      )
-      featuredAutoSlide = parseMetaBoolean(
-        featuredCollection?.metadata?.auto_slide ??
-          featuredCollection?.metadata?.autoslide
-      )
-      const featuredRaw = allRawProducts.filter(
-        (p) =>
-          p.collection?.handle === "featured-honey" ||
-          p.collection?.id === "pcol_01M6ZE4FSD4EBN2S7X6MSZWENT"
-      )
-      featuredProducts =
-        featuredRaw.length >= 5
-          ? featuredRaw.map((p) => mapMedusaProductToHoneyItem(p, "প্রাকৃতিক"))
-          : [
-              ...featuredRaw.map((p) =>
-                mapMedusaProductToHoneyItem(p, "প্রাকৃতিক")
-              ),
-              ...allHoneyItems.filter(
-                (p) => !featuredRaw.some((fr) => fr.id === p.id)
-              ),
-            ].slice(0, 8)
-
-      // 2. Top Selling (Collection / Category: "সর্বাধিক বিক্রিত সেরা মধু" -> handle: top-selling)
-      const topSellingCollection = liveCollections.find(
-        (col) => col.handle === "top-selling"
-      )
-      topSellingAutoSlide = parseMetaBoolean(
-        topSellingCollection?.metadata?.auto_slide ??
-          topSellingCollection?.metadata?.autoslide
-      )
-      const topSellingRaw = allRawProducts.filter(
-        (p) =>
-          p.collection?.handle === "top-selling" ||
-          p.categories?.some((c) => c.handle === "top-selling")
-      )
-      topSellingProducts =
-        topSellingRaw.length >= 5
-          ? topSellingRaw
-              .slice(0, 10)
-              .map((p) => mapMedusaProductToHoneyItem(p, "সেরা বিক্রি"))
-          : [
-              ...topSellingRaw.map((p) =>
-                mapMedusaProductToHoneyItem(p, "সেরা বিক্রি")
-              ),
-              ...allHoneyItems.filter(
-                (p) => !topSellingRaw.some((tr) => tr.id === p.id)
-              ),
-            ].slice(0, 5)
-
-      // 3. Shelves (Categories: sundarban-honey, flower-honey, wild-hill-honey)
-      const resolveCatAutoSlide = (handle: string) => {
-        const cat = liveCategories.find((c) => c.handle === handle)
-        return parseMetaBoolean(
-          cat?.metadata?.auto_slide ?? cat?.metadata?.autoslide
-        )
-      }
-      const sundarbanRaw = allRawProducts.filter((p) =>
-        p.categories?.some((c) => c.handle === "sundarban-honey")
-      )
-      const flowerRaw = allRawProducts.filter((p) =>
-        p.categories?.some((c) => c.handle === "flower-honey")
-      )
-      const wildHillRaw = allRawProducts.filter((p) =>
-        p.categories?.some((c) => c.handle === "wild-hill-honey")
-      )
-
-      shelves = [
-        {
-          title: "সুন্দরবন ও ম্যানগ্রোভের খাঁটি মধু",
-          subtitle:
-            "সুন্দরবনের গভীর ম্যানগ্রোভ ও বুনো মৌচাকের ১০০% খাঁটি কাঁচা মধু",
-          handle: "sundarban-honey",
-          autoSlide: resolveCatAutoSlide("sundarban-honey"),
-          products: sundarbanRaw.map((p) =>
-            mapMedusaProductToHoneyItem(p, "সুন্দরবন")
-          ),
-        },
-        {
-          title: "ফুলভিত্তিক প্রাকৃতিক মধু",
-          subtitle: "সরিষা, লিচু, কালোজিরা ও ধনে ফুলের প্রাকৃতিক মধু",
-          handle: "flower-honey",
-          autoSlide: resolveCatAutoSlide("flower-honey"),
-          products: flowerRaw.map((p) =>
-            mapMedusaProductToHoneyItem(p, "ফুলভিত্তিক")
-          ),
-        },
-        {
-          title: "পাহাড়ি ও বুনো মৌচাকের মধু",
-          subtitle:
-            "পাহাড়ের মৌচাক, বাবলা-কুল এবং কুসুম ও সূর্যমুখী ফুল",
-          handle: "wild-hill-honey",
-          autoSlide: resolveCatAutoSlide("wild-hill-honey"),
-          products: wildHillRaw.map((p) =>
-            mapMedusaProductToHoneyItem(p, "বুনো পাহাড়ি")
-          ),
-        },
-      ].filter((s) => s.products.length > 0)
 
       // Dynamic Collections: separate Product Slider / Grid layouts from Campaign layouts (video_reels, split_banner, etc.)
       if (liveCollections && liveCollections.length > 0) {
@@ -665,12 +552,30 @@ export default async function Home() {
 
   const dynamicByKey = new Map<string, DynamicProductSectionItem>()
   for (const dynSec of dynamicProductSections) {
-    dynamicByKey.set(normalizeSectionKey(dynSec.handle), dynSec)
+    const handleKey = normalizeSectionKey(dynSec.handle)
+    const titleKey = normalizeSectionKey(dynSec.title)
+    if (handleKey) dynamicByKey.set(handleKey, dynSec)
+    if (titleKey && !dynamicByKey.has(titleKey)) {
+      dynamicByKey.set(titleKey, dynSec)
+    }
   }
   const renderedDynamicIds = new Set<string>()
-  const dynamicGridSection = dynamicProductSections.find(
-    (s) => s.layout === "product_grid"
-  )
+
+  const renderPendingByLayout = (
+    key: string,
+    layoutFilter?: "product_slider" | "product_grid"
+  ) => {
+    const pending = dynamicProductSections.filter(
+      (s) =>
+        !renderedDynamicIds.has(s.id) &&
+        (!layoutFilter || s.layout === layoutFilter)
+    )
+    if (pending.length === 0) return null
+    for (const s of pending) {
+      renderedDynamicIds.add(s.id)
+    }
+    return <DynamicProductSections key={key} sections={pending} />
+  }
 
   const sectionRenderers: Record<string, () => React.ReactNode> = {
     hero: () => <Hero key="section-hero" />,
@@ -753,84 +658,12 @@ export default async function Home() {
         collections={dynamicCollections}
       />
     ),
-    top_selling: () => {
-      const dynTop = dynamicByKey.get("top_selling")
-      if (dynTop) {
-        if (renderedDynamicIds.has(dynTop.id)) return null
-        renderedDynamicIds.add(dynTop.id)
-        return renderDynamicProductSection(dynTop)
-      }
-      return (
-        <TopSelling
-          key="section-top-selling"
-          products={topSellingProducts.length > 0 ? topSellingProducts : undefined}
-          viewAllHref="/collections/top-selling"
-          autoSlide={topSellingAutoSlide}
-        />
-      )
-    },
     trust_badges: () => <TrustBadges key="section-trust-badges" />,
-    natural_honey: () => {
-      const dynFeatured = dynamicByKey.get("featured_honey")
-      if (dynFeatured) {
-        if (renderedDynamicIds.has(dynFeatured.id)) return null
-        renderedDynamicIds.add(dynFeatured.id)
-        return renderDynamicProductSection(dynFeatured)
-      }
-      return (
-        <NaturalHoneySlider
-          key="section-natural-honey"
-          products={featuredProducts.length > 0 ? featuredProducts : undefined}
-          viewAllHref="/collections/featured-honey"
-          autoSlide={featuredAutoSlide}
-        />
-      )
-    },
-    honey_shelves: () => {
-      const shelfNodes = shelves.map((s) => {
-        const dynMatch = dynamicByKey.get(normalizeSectionKey(s.handle))
-        if (dynMatch) {
-          if (renderedDynamicIds.has(dynMatch.id)) return null
-          renderedDynamicIds.add(dynMatch.id)
-          return renderDynamicProductSection(dynMatch)
-        }
-        return (
-          <HoneyShelves
-            key={`shelf-${s.handle}`}
-            shelves={[s]}
-          />
-        )
-      })
-      return <React.Fragment key="section-honey-shelves">{shelfNodes}</React.Fragment>
-    },
-    product_sections: () => {
-      const pending = dynamicProductSections.filter(
-        (s) => !renderedDynamicIds.has(s.id)
-      )
-      if (pending.length === 0) return null
-      for (const s of pending) {
-        renderedDynamicIds.add(s.id)
-      }
-      return (
-        <DynamicProductSections
-          key="section-product-sections"
-          sections={pending}
-        />
-      )
-    },
-    all_products: () => {
-      if (dynamicGridSection) {
-        if (renderedDynamicIds.has(dynamicGridSection.id)) return null
-        renderedDynamicIds.add(dynamicGridSection.id)
-        return renderDynamicProductSection(dynamicGridSection)
-      }
-      return (
-        <AllHoneyGrid
-          key="section-all-products"
-          products={allHoneyItems.length > 0 ? allHoneyItems : undefined}
-        />
-      )
-    },
+    product_sliders: () =>
+      renderPendingByLayout("section-product-sliders", "product_slider"),
+    product_grids: () =>
+      renderPendingByLayout("section-product-grids", "product_grid"),
+    product_sections: () => renderPendingByLayout("section-product-sections"),
     testimonials: () => <Testimonials key="section-testimonials" />,
     faq: () => <FAQ key="section-faq" />,
   }
