@@ -12,6 +12,8 @@ import ProductActionsWrapper from "./product-actions-wrapper"
 import { ChevronRight, Home } from "lucide-react"
 import { ReviewsSection } from "@modules/reviews"
 import ProductViewTracker from "@modules/products/components/product-view-tracker"
+import ProductComboShowcase from "@modules/products/components/product-combo-showcase"
+import { resolveProductComboShowcase } from "@modules/products/components/product-combo-showcase/combo-config"
 
 type ProductTemplateProps = {
   product: HttpTypes.StoreProduct
@@ -33,6 +35,9 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
   const shortDescription = getProductSubtitle(product)
   const firstVariant = product.variants?.[0]
   const viewPrice = Number(firstVariant?.calculated_price?.calculated_amount || 0)
+  const isComboProduct = Boolean(
+    resolveProductComboShowcase(product, { location: "product" })
+  )
 
   return (
     <div className="bg-white dark:bg-zinc-950 transition-colors">
@@ -106,46 +111,53 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
           </span>
         </nav>
 
-        <h1
-          title={product.title}
-          className="mb-3 truncate text-xl font-black leading-tight tracking-tight text-zinc-900 dark:text-zinc-50 lg:hidden"
-          data-testid="product-title-mobile"
-        >
-          {product.title}
-        </h1>
-
-        {/* 2-Column Layout */}
-        <div
-          className="grid grid-cols-1 items-start gap-y-1 sm:gap-y-6 lg:grid-cols-12 lg:gap-10"
-          data-testid="product-container"
-        >
-          {/* Left Column (Image Gallery - 6 cols, no outer border or padding) */}
-          <div className="w-full lg:col-span-6 lg:max-w-[560px] lg:justify-self-center lg:sticky lg:top-28">
-            <Suspense fallback={<div className="aspect-square w-full rounded bg-zinc-100 dark:bg-zinc-900 animate-pulse" />}>
-              <ImageGallery images={product.images ?? images} variants={product.variants} />
-            </Suspense>
-          </div>
-
-          {/* Right Column (Info + Actions + COD - 6 cols) */}
-          <div className="lg:col-span-6 space-y-0 lg:space-y-4">
-            {/* Product Title & Info */}
-            <ProductInfo product={product} className="hidden lg:block" />
-
-            {/* Actions: Price, Variants, COD Order, WhatsApp, Delivery Card */}
-            <Suspense
-              fallback={
-                <div className="h-64 rounded bg-zinc-100 dark:bg-zinc-900 animate-pulse" />
-              }
+        {isComboProduct ? (
+          /* Dedicated 3+1 Combo Showcase replaces default single-product gallery/hero */
+          <ProductComboShowcase product={product} variant="product" />
+        ) : (
+          <>
+            <h1
+              title={product.title}
+              className="mb-3 truncate text-xl font-black leading-tight tracking-tight text-zinc-900 dark:text-zinc-50 lg:hidden"
+              data-testid="product-title-mobile"
             >
-              <ProductActionsWrapper id={product.id} region={region} />
-            </Suspense>
-          </div>
-        </div>
+              {product.title}
+            </h1>
 
-        {shortDescription && (
-          <p className="mt-4 text-sm font-medium leading-relaxed text-zinc-600 dark:text-zinc-400 lg:hidden">
-            {shortDescription}
-          </p>
+            {/* 2-Column Layout */}
+            <div
+              className="grid grid-cols-1 items-start gap-y-1 sm:gap-y-6 lg:grid-cols-12 lg:gap-10"
+              data-testid="product-container"
+            >
+              {/* Left Column (Image Gallery - 6 cols, no outer border or padding) */}
+              <div className="w-full lg:col-span-6 lg:max-w-[560px] lg:justify-self-center lg:sticky lg:top-28">
+                <Suspense fallback={<div className="aspect-square w-full rounded bg-zinc-100 dark:bg-zinc-900 animate-pulse" />}>
+                  <ImageGallery images={product.images ?? images} variants={product.variants} />
+                </Suspense>
+              </div>
+
+              {/* Right Column (Info + Actions + COD - 6 cols) */}
+              <div className="lg:col-span-6 space-y-0 lg:space-y-4">
+                {/* Product Title & Info */}
+                <ProductInfo product={product} className="hidden lg:block" />
+
+                {/* Actions: Price, Variants, COD Order, WhatsApp, Delivery Card */}
+                <Suspense
+                  fallback={
+                    <div className="h-64 rounded bg-zinc-100 dark:bg-zinc-900 animate-pulse" />
+                  }
+                >
+                  <ProductActionsWrapper id={product.id} region={region} />
+                </Suspense>
+              </div>
+            </div>
+
+            {shortDescription && (
+              <p className="mt-4 text-sm font-medium leading-relaxed text-zinc-600 dark:text-zinc-400 lg:hidden">
+                {shortDescription}
+              </p>
+            )}
+          </>
         )}
 
         {/* Detailed Tabs: Description, Benefits, Usage */}

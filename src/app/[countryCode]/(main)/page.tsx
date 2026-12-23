@@ -13,6 +13,8 @@ import DynamicProductSections, {
   DynamicProductSectionItem,
   renderDynamicProductSection,
 } from "@modules/home/components/dynamic-product-sections"
+import ProductComboShowcase from "@modules/products/components/product-combo-showcase"
+import { resolveProductComboShowcase } from "@modules/products/components/product-combo-showcase/combo-config"
 
 import { listProducts } from "@lib/data/products"
 import { listCategories } from "@lib/data/categories"
@@ -56,6 +58,7 @@ function normalizeSectionKey(val: unknown): string {
 const DEFAULT_HOME_SECTIONS = [
   "hero",
   "categories",
+  "combo_showcase",
   "campaigns",
   "product_sliders",
   "trust_badges",
@@ -67,6 +70,13 @@ const DEFAULT_HOME_SECTIONS = [
 const SECTION_ALIASES: Record<string, string> = {
   reviews: "testimonials",
   review: "testimonials",
+  combo: "combo_showcase",
+  combo_offer: "combo_showcase",
+  combo_offers: "combo_showcase",
+  combo_section: "combo_showcase",
+  buy_x_get_y: "combo_showcase",
+  bxgy: "combo_showcase",
+  free_gift_combo: "combo_showcase",
   dynamic_campaigns: "campaigns",
   dynamic_sections: "campaigns",
   dynamic_products: "product_sections",
@@ -96,6 +106,7 @@ function parseHomeSectionsOrder(rawValue?: unknown): string[] {
 
 export default async function Home() {
   let allHoneyItems: HoneyProductItem[] = []
+  let comboProducts: any[] = []
   let liveCategories: any[] = []
   let liveCollections: any[] = []
   let dynamicCollections: DynamicCollectionItem[] = []
@@ -109,7 +120,7 @@ export default async function Home() {
           queryParams: {
             limit: 100,
             fields:
-              "*categories,*collection,*type,*thumbnail,*images,*variants,*variants.calculated_price,+metadata",
+              "*categories,*collection,*type,*thumbnail,*images,*variants,*variants.calculated_price,+variants.inventory_quantity,+variants.thumbnail,*variants.images,+metadata",
           },
         }),
         listCategories(),
@@ -134,6 +145,9 @@ export default async function Home() {
 
     if (allRawProducts && allRawProducts.length > 0) {
       allHoneyItems = allRawProducts.map((p) => mapMedusaProductToHoneyItem(p))
+      comboProducts = allRawProducts.filter((p) =>
+        Boolean(resolveProductComboShowcase(p, { location: "home" }))
+      )
 
       // Dynamic Collections: separate Product Slider / Grid layouts from Campaign layouts (video_reels, split_banner, etc.)
       if (liveCollections && liveCollections.length > 0) {
@@ -329,6 +343,14 @@ export default async function Home() {
         title={categorySectionTitle}
       />
     ),
+    combo_showcase: () =>
+      comboProducts.length > 0 ? (
+        <ProductComboShowcase
+          key="section-combo-showcase"
+          products={comboProducts}
+          variant="home"
+        />
+      ) : null,
     campaigns: () => (
       <DynamicSectionRenderer
         key="section-campaigns"
