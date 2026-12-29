@@ -10,6 +10,7 @@ import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import ProductActionsWrapper from "./product-actions-wrapper"
 import { ChevronRight, Home } from "lucide-react"
+import { fetchProductReviews } from "@lib/data/reviews"
 import { ReviewsSection } from "@modules/reviews"
 import ProductViewTracker from "@modules/products/components/product-view-tracker"
 import ProductComboShowcase from "@modules/products/components/product-combo-showcase"
@@ -20,6 +21,27 @@ type ProductTemplateProps = {
   region: HttpTypes.StoreRegion
   countryCode: string
   images: HttpTypes.StoreProductImage[]
+}
+
+async function ProductReviewsLoader({
+  productId,
+  productTitle,
+}: {
+  productId: string
+  productTitle: string
+}) {
+  const { reviews, stats } = await fetchProductReviews(productId)
+
+  return (
+    <ReviewsSection
+      productId={productId}
+      initialReviews={reviews}
+      initialStats={stats}
+      productTitle={productTitle}
+      title={`${productTitle}-এর রিভিউ ও গ্রাহক মতামত`}
+      subtitle="আমাদের এই খাঁটি মধু ব্যবহারকারী সম্মানিত গ্রাহকদের বাস্তব অভিজ্ঞতা।"
+    />
+  )
 }
 
 const ProductTemplate: React.FC<ProductTemplateProps> = ({
@@ -167,11 +189,16 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
 
         {/* Customer Reviews Section */}
         <div className="mt-8">
-          <ReviewsSection
-            productTitle={product.title}
-            title={`${product.title}-এর রিভিউ ও গ্রাহক মতামত`}
-            subtitle="আমাদের এই খাঁটি মধু ব্যবহারকারী সম্মানিত গ্রাহকদের বাস্তব অভিজ্ঞতা।"
-          />
+          <Suspense
+            fallback={
+              <div className="h-64 rounded-2xl bg-zinc-100 dark:bg-zinc-900 animate-pulse" />
+            }
+          >
+            <ProductReviewsLoader
+              productId={product.id}
+              productTitle={product.title}
+            />
+          </Suspense>
         </div>
 
         {/* Related Products Carousel/Grid */}

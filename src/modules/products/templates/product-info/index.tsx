@@ -1,5 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
 import { Heading } from "@medusajs/ui"
+import { stripHtmlTags } from "@lib/util/sanitize-html"
 import { Tag } from "lucide-react"
 
 type ProductInfoProps = {
@@ -10,11 +11,14 @@ type ProductInfoProps = {
 export const getProductSubtitle = (product: HttpTypes.StoreProduct) => {
   const metadata = (product.metadata as Record<string, any>) || {}
 
-  return (
-    product.subtitle ||
-    metadata.sub_title ||
-    product.description?.split("\n\n")[0]?.replace(/^#+\s*/, "")
+  if (product.subtitle) return product.subtitle
+  if (metadata.sub_title) return metadata.sub_title
+  if (!product.description) return undefined
+
+  const plain = stripHtmlTags(
+    product.description.split("\n\n")[0]?.replace(/^#+\s*/, "") || ""
   )
+  return plain.length > 160 ? `${plain.slice(0, 157)}...` : plain || undefined
 }
 
 const ProductInfo = ({ product, className = "" }: ProductInfoProps) => {

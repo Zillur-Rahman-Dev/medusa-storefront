@@ -2,11 +2,12 @@
 
 import React, { useState, useEffect, useRef } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Star, Plus } from "lucide-react"
-import { ReviewItem } from "../types"
+import { CheckCircle2, Star, Plus } from "lucide-react"
+import { ProductReviewStats, ReviewItem } from "../types"
 import ReviewCard from "./review-card"
-import ReviewModal from "./review-modal"
+import ReviewModal, { ReviewModalSubmitPayload } from "./review-modal"
 import { toBengaliDigits } from "@lib/util/money"
+import { useReviewStore } from "@lib/store/review-store"
 
 export const REVIEWS_QUERY_KEY = ["reviews"] as const
 
@@ -77,49 +78,80 @@ const DEFAULT_REVIEWS: ReviewItem[] = [
 ]
 
 type ReviewsSectionProps = {
+  productId?: string
+  initialReviews?: ReviewItem[]
+  initialStats?: ProductReviewStats
   productTitle?: string
   title?: string
   subtitle?: string
 }
 
 export default function ReviewsSection({
+  productId,
+  initialReviews,
+  initialStats,
   productTitle,
   title = "হাজারো পরিবারের প্রতিদিনের বিশ্বস্ত সঙ্গী",
   subtitle = "আমাদের খাঁটি প্রাকৃতিক মধু নিয়মিত ব্যবহারকারী সম্মানিত গ্রাহকদের বাস্তব অভিজ্ঞতা ও মতামত।",
 }: ReviewsSectionProps) {
+  const isProductMode = Boolean(productId)
   const queryClient = useQueryClient()
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false)
   const [filterRating, setFilterRating] = useState<number | null>(null)
   const [activeIndex, setActiveIndex] = useState<number>(0)
   const [isPaused, setIsPaused] = useState<boolean>(false)
 
+  const hasHydrated = useReviewStore((s) => s._hasHydrated)
+  const reviewedProducts = useReviewStore((s) => s.reviewedProducts)
+  const markProductReviewed = useReviewStore((s) => s.markProductReviewed)
+  const alreadyReviewedThisProduct = Boolean(
+    isProductMode && hasHydrated && productId && reviewedProducts[productId]
+  )
+
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const cardRefs = useRef<(HTMLDivElement | null)[]>([])
 
-  // Fetch dynamic reviews from Neon DB via TanStack Query
-  const { data: reviews = DEFAULT_REVIEWS } = useQuery<ReviewItem[]>({
-    queryKey: REVIEWS_QUERY_KEY,
-    queryFn: async () => {
-      try {
-        const res = await fetch("/api/reviews")
-        if (!res.ok) return DEFAULT_REVIEWS
-        const data = await res.json()
-        if (data?.success && Array.isArray(data.reviews) && data.reviews.length > 0) {
-          return [...data.reviews, ...DEFAULT_REVIEWS]
-        }
-      } catch {
-        // Fallback cleanly to built-in reviews when offline
-      }
-      return DEFAULT_REVIEWS
-    },
-    initialData: DEFAULT_REVIEWS,
-    initialDataUpdatedAt: 0,
-    staleTime: 60 * 1000,
-    refetchOnWindowFocus: false,
-  })
+  const activeQueryKey = isProductMode
+    ? (["product-reviews", productId] as const)
+    : REVIEWS_QUERY_KEY
 
-  const addReviewMutation = useMutation({
-    mutationFn: async (newRevData: Omit<ReviewItem, "id">) => {
+  const { data: reviews = isProductMode ? initialReviews ?? [] : DEFAULT_REVIEWS } =
+    useQuery<ReviewItem[]>({
+      queryKey: activeQueryKey,
+      queryFn: async () => {
+        if (isProductMode && productId) {
+          const res = await fetch(
+            `/api/products/${encodeURIComponent(productId)}/reviews`
+          )
+          if (!res.ok) return initialReviews ?? []
+          const data = await res.json()
+          return Array.isArray(data?.reviews) ? data.reviews : []
+        }
+
+        try {
+          const res = await fetch("/api/reviews")
+          if (!res.ok) return DEFAULT_REVIEWS
+          const data = await res.json()
+          if (
+            data?.success &&
+            Array.isArray(data.reviews) &&
+            data.reviews.length > 0
+          ) {
+            return [...data.reviews, ...DEFAULT_REVIEWS]
+          }
+        } catch {
+          // Fallback cleanly to built-in reviews when offline
+        }
+        return DEFAULT_REVIEWS
+      },
+      initialData: isProductMode ? initialReviews ?? [] : DEFAULT_REVIEWS,
+      initialDataUpdatedAt: isProductMode ? Date.now() : 0,
+      staleTime: isProductMode ? 5 * 60 * 1000 : 60 * 1000,
+      refetchOnWindowFocus: false,
+    })
+
+  const addGeneralReviewMutation = useMutation({
+    mutationFn: async (newRevData: ReviewModalSubmitPayload) => {
       const res = await fetch("/api/reviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -139,16 +171,18 @@ export default function ReviewsSection({
         ...newRevData,
         id: optimisticId,
       }
-      queryClient.setQueryData<ReviewItem[]>(REVIEWS_QUERY_KEY, (old = DEFAULT_REVIEWS) => [
-        optimisticReview,
-        ...old,
-      ])
+      queryClient.setQueryData<ReviewItem[]>(
+        REVIEWS_QUERY_KEY,
+        (old = DEFAULT_REVIEWS) => [optimisticReview, ...old]
+      )
       return { previous, optimisticId }
     },
     onSuccess: (createdReview, _vars, context) => {
       if (createdReview?.id) {
-        queryClient.setQueryData<ReviewItem[]>(REVIEWS_QUERY_KEY, (old = DEFAULT_REVIEWS) =>
-          old.map((r) => (r.id === context?.optimisticId ? createdReview : r))
+        queryClient.setQueryData<ReviewItem[]>(
+          REVIEWS_QUERY_KEY,
+          (old = DEFAULT_REVIEWS) =>
+            old.map((r) => (r.id === context?.optimisticId ? createdReview : r))
         )
       }
       void queryClient.invalidateQueries({ queryKey: REVIEWS_QUERY_KEY })
@@ -160,15 +194,58 @@ export default function ReviewsSection({
     },
   })
 
-  const handleAddReview = async (newRevData: Omit<ReviewItem, "id">) => {
-    try {
-      await addReviewMutation.mutateAsync(newRevData)
-    } catch {
-      // Optimistic rollback handled in onError
+  const addProductReviewMutation = useMutation({
+    mutationFn: async (newRevData: ReviewModalSubmitPayload) => {
+      if (!productId) {
+        throw new Error("Product ID missing")
+      }
+
+      const res = await fetch(
+        `/api/products/${encodeURIComponent(productId)}/reviews`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            customer_name: newRevData.name,
+            customer_email: newRevData.email,
+            rating: newRevData.rating,
+            title: newRevData.title,
+            comment: newRevData.comment,
+            website: newRevData.website,
+          }),
+        }
+      )
+
+      const data = await res.json().catch(() => ({}))
+
+      if (!res.ok) {
+        if (res.status === 409) {
+          markProductReviewed(productId)
+          throw new Error("আপনি ইতিমধ্যে এই প্রোডাক্টে একটি রিভিউ দিয়েছেন।")
+        }
+        if (res.status === 429) {
+          throw new Error(
+            "কিছুক্ষণ পর আবার চেষ্টা করুন—এই মুহূর্তে অনেকগুলো রিভিউ পাঠানো হয়েছে।"
+          )
+        }
+        throw new Error(
+          data?.message || "রিভিউ জমা দিতে সমস্যা হয়েছে, আবার চেষ্টা করুন।"
+        )
+      }
+
+      markProductReviewed(productId)
+      return data
+    },
+  })
+
+  const handleAddReview = async (newRevData: ReviewModalSubmitPayload) => {
+    if (isProductMode) {
+      await addProductReviewMutation.mutateAsync(newRevData)
+      return
     }
+    await addGeneralReviewMutation.mutateAsync(newRevData)
   }
 
-  // Filter reviews
   const filteredReviews = reviews.filter((r) => {
     if (filterRating !== null && r.rating !== filterRating) {
       return false
@@ -176,19 +253,26 @@ export default function ReviewsSection({
     return true
   })
 
-  // Calculate average rating
-  const totalReviews = reviews.length
+  const totalReviews =
+    isProductMode && initialStats && initialStats.total_count > reviews.length
+      ? initialStats.total_count
+      : reviews.length
+
   const avgRating =
-    totalReviews > 0
+    isProductMode && initialStats && initialStats.total_count > 0
+      ? initialStats.average_rating.toFixed(1)
+      : reviews.length > 0
       ? (
-          reviews.reduce((acc, curr) => acc + curr.rating, 0) / totalReviews
+          reviews.reduce((acc, curr) => acc + curr.rating, 0) / reviews.length
         ).toFixed(1)
+      : isProductMode
+      ? "0.0"
       : "5.0"
 
-  // Exactly maximum 5 reviews in 1 row slider
-  const displayedReviews = filteredReviews.slice(0, 5)
+  const displayedReviews = isProductMode
+    ? filteredReviews.slice(0, 10)
+    : filteredReviews.slice(0, 5)
 
-  // Scroll to a specific review index
   const scrollToIndex = (index: number) => {
     setActiveIndex(index)
     const container = scrollContainerRef.current
@@ -202,7 +286,6 @@ export default function ReviewsSection({
     }
   }
 
-  // Auto slide effect (every 4 seconds, pauses on hover / touch)
   useEffect(() => {
     if (isPaused || displayedReviews.length <= 1) return
 
@@ -225,7 +308,6 @@ export default function ReviewsSection({
     return () => clearInterval(timer)
   }, [isPaused, displayedReviews.length])
 
-  // Track active slide on manual swipe / scroll
   const handleScroll = () => {
     const container = scrollContainerRef.current
     if (!container) return
@@ -265,7 +347,6 @@ export default function ReviewsSection({
       <div className="content-container">
         {/* Section Header */}
         <div className="max-w-3xl mx-auto text-center mb-8 sm:mb-10">
-          {/* Badge: "গ্রাহকদের রিভিউ" (Replaced "সন্তুষ্ট গ্রাহকদের রিভিউ") */}
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300 mb-2.5">
             <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
             <span>গ্রাহকদের রিভিউ</span>
@@ -280,7 +361,6 @@ export default function ReviewsSection({
 
         {/* Rating Summary Bar & 'Write a Review' Action */}
         <div className="mb-7 p-4 sm:p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
-          {/* Left: Overall Score */}
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 sm:gap-4 text-center sm:text-left">
             <div className="flex items-center gap-2">
               <span className="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">
@@ -295,7 +375,14 @@ export default function ReviewsSection({
 
             <div className="flex items-center text-amber-400 gap-0.5">
               {[1, 2, 3, 4, 5].map((i) => (
-                <Star key={i} className="w-4 h-4 fill-amber-400" />
+                <Star
+                  key={i}
+                  className={`w-4 h-4 ${
+                    i <= Math.round(Number(avgRating))
+                      ? "fill-amber-400 text-amber-400"
+                      : "text-zinc-300 dark:text-zinc-700"
+                  }`}
+                />
               ))}
             </div>
 
@@ -304,63 +391,71 @@ export default function ReviewsSection({
             </span>
           </div>
 
-          {/* Right: 'Write a Review' Button */}
-          <button
-            type="button"
-            onClick={() => setIsModalOpen(true)}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-98 text-white font-bold text-xs sm:text-sm shadow-sm hover:shadow-amber-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>রিভিউ লিখুন</span>
-          </button>
+          {alreadyReviewedThisProduct ? (
+            <div className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>আপনার রিভিউ জমা হয়েছে (অনুমোদনের অপেক্ষায়)</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(true)}
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-98 text-white font-bold text-xs sm:text-sm shadow-sm hover:shadow-amber-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>রিভিউ লিখুন</span>
+            </button>
+          )}
         </div>
 
-        {/* Filter Pills (All, 5 Star, 4 Star) */}
-        <div
-          className="flex items-center gap-2 mb-6 overflow-x-auto pb-1 scrollbar-none no-scrollbar"
-          style={{
-            scrollbarWidth: "none",
-            msOverflowStyle: "none",
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => handleFilterChange(null)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-              filterRating === null
-                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                : "bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200/80 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700"
-            }`}
+        {/* Filter Pills (Only shown when reviews exist) */}
+        {reviews.length > 0 && (
+          <div
+            className="flex items-center gap-2 mb-6 overflow-x-auto pb-1 scrollbar-none no-scrollbar"
+            style={{
+              scrollbarWidth: "none",
+              msOverflowStyle: "none",
+            }}
           >
-            সকল রিভিউ ({toBengaliDigits(reviews.length)})
-          </button>
-          <button
-            type="button"
-            onClick={() => handleFilterChange(5)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-              filterRating === 5
-                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                : "bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200/80 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700"
-            }`}
-          >
-            ৫ স্টার (
-            {toBengaliDigits(reviews.filter((r) => r.rating === 5).length)})
-          </button>
-          <button
-            type="button"
-            onClick={() => handleFilterChange(4)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-              filterRating === 4
-                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                : "bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200/80 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700"
-            }`}
-          >
-            ৪ স্টার (
-            {toBengaliDigits(reviews.filter((r) => r.rating === 4).length)})
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => handleFilterChange(null)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                filterRating === null
+                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                  : "bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200/80 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700"
+              }`}
+            >
+              সকল রিভিউ ({toBengaliDigits(reviews.length)})
+            </button>
+            <button
+              type="button"
+              onClick={() => handleFilterChange(5)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                filterRating === 5
+                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                  : "bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200/80 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700"
+              }`}
+            >
+              ৫ স্টার (
+              {toBengaliDigits(reviews.filter((r) => r.rating === 5).length)})
+            </button>
+            <button
+              type="button"
+              onClick={() => handleFilterChange(4)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                filterRating === 4
+                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                  : "bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200/80 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700"
+              }`}
+            >
+              ৪ স্টার (
+              {toBengaliDigits(reviews.filter((r) => r.rating === 4).length)})
+            </button>
+          </div>
+        )}
 
-        {/* 1 Row Auto-Slide Carousel Layout (Max 5 reviews) */}
+        {/* Carousel Layout */}
         {displayedReviews.length > 0 ? (
           <div className="relative">
             <div
@@ -390,7 +485,6 @@ export default function ReviewsSection({
               ))}
             </div>
 
-            {/* Bottom Dots Indicator (like Image 2): Clickable auto-slide dots */}
             {displayedReviews.length > 1 && (
               <div className="flex items-center justify-center gap-2 mt-5 sm:mt-6">
                 {displayedReviews.map((_, idx) => {
@@ -413,20 +507,22 @@ export default function ReviewsSection({
             )}
           </div>
         ) : (
-          <div className="text-center py-12 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800">
-            <p className="text-sm text-zinc-500">
-              এই রেটিংয়ে এখনো কোনো রিভিউ নেই।
+          <div className="text-center py-10 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 px-4">
+            <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+              {reviews.length === 0 && isProductMode
+                ? "এই প্রোডাক্টে এখনো কোনো রিভিউ প্রকাশিত হয়নি। প্রথম গ্রাহক হিসেবে আপনার অভিজ্ঞতা শেয়ার করুন!"
+                : "এই রেটিংয়ে এখনো কোনো রিভিউ নেই।"}
             </p>
           </div>
         )}
       </div>
 
-      {/* Centered Modal Dialog with Safe Margins */}
       <ReviewModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onSubmit={handleAddReview}
         defaultProductTitle={productTitle}
+        isProductReview={isProductMode}
       />
     </section>
   )

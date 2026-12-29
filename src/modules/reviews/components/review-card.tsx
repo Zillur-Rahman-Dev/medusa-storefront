@@ -1,5 +1,5 @@
 import React from "react"
-import { Star } from "lucide-react"
+import { BadgeCheck, Star } from "lucide-react"
 import { optimizeCloudinaryUrl } from "@lib/util/media-helpers"
 import { ReviewItem } from "../types"
 
@@ -39,7 +39,6 @@ export default function ReviewCard({ review }: ReviewCardProps) {
         {/* Header: Avatar + Customer Info + Star Rating */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            {/* Avatar */}
             {review.avatarUrl ? (
               <img
                 src={optimizeCloudinaryUrl(review.avatarUrl, 120)}
@@ -55,9 +54,17 @@ export default function ReviewCard({ review }: ReviewCardProps) {
             )}
 
             <div>
-              <h4 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100 leading-tight">
-                {review.name}
-              </h4>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h4 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100 leading-tight">
+                  {review.name}
+                </h4>
+                {review.isVerifiedPurchase && (
+                  <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800">
+                    <BadgeCheck className="w-3 h-3" />
+                    <span>Verified Buyer</span>
+                  </span>
+                )}
+              </div>
               {review.productTitle && (
                 <span className="inline-block text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 rounded-md mt-1 border border-amber-200/50 dark:border-amber-900/40">
                   {review.productTitle}
@@ -81,10 +88,42 @@ export default function ReviewCard({ review }: ReviewCardProps) {
           </div>
         </div>
 
+        {/* Review Title */}
+        {review.title && (
+          <p className="mt-3 text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100">
+            {review.title}
+          </p>
+        )}
+
         {/* Review Comment */}
-        <p className="mt-3.5 text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">
+        <p
+          className={`${
+            review.title ? "mt-1" : "mt-3.5"
+          } text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed`}
+        >
           &ldquo;{review.comment}&rdquo;
         </p>
+
+        {/* Review Images */}
+        {Array.isArray(review.images) && review.images.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {review.images.map((url, idx) => (
+              <a
+                key={`${review.id}-img-${idx}`}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block h-14 w-14 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700"
+              >
+                <img
+                  src={optimizeCloudinaryUrl(url, 160)}
+                  alt={`গ্রাহকের ছবি ${idx + 1}`}
+                  className="h-full w-full object-cover"
+                />
+              </a>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Admin Reply (If Present - neatly aligned at the bottom) */}

@@ -63,6 +63,10 @@ export async function POST(req: NextRequest) {
         tagsToRevalidate.add("products")
         tagsToRevalidate.add("categories")
         tagsToRevalidate.add("collections")
+        tagsToRevalidate.add("reviews")
+        if (body?.data?.id && typeof body.data.id === "string") {
+          tagsToRevalidate.add(`reviews-${body.data.id}`)
+        }
       }
       if (event.startsWith("category") || event.startsWith("product_category")) {
         tagsToRevalidate.add("categories")

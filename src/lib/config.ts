@@ -8,12 +8,12 @@ const rawBackend =
   process.env.MEDUSA_BACKEND_URL ||
   process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL
 
-const MEDUSA_BACKEND_URL =
+export const MEDUSA_BACKEND_URL =
   rawBackend && !rawBackend.includes("localhost")
     ? rawBackend
     : DEFAULT_BACKEND_URL
 
-const PUBLISHABLE_KEY =
+export const PUBLISHABLE_KEY =
   (process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY && process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY.length > 20)
     ? process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
     : DEFAULT_PUBLISHABLE_KEY

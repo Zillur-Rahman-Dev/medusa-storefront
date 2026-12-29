@@ -1,6 +1,7 @@
 "use client"
 
 import { HttpTypes } from "@medusajs/types"
+import { isRichHtmlContent, sanitizeRichHtml } from "@lib/util/sanitize-html"
 import {
   FileText,
   ShieldCheck,
@@ -35,6 +36,16 @@ function FormattedDescription({ content }: { content: string }) {
       <p className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">
         সুন্দরবনের ম্যানগ্রোভ ও গ্রামবাংলার সেরা প্রাকৃতিক মৌচাক থেকে সরাসরি সংগৃহীত ১০০% খাঁটি কাঁচা মধু। কোনো প্রকার সুগার ফিডিং, কেমিক্যাল বা কৃত্রিম তাপ ছাড়া প্রাকৃতিক পুষ্টি ও অ্যান্টিঅক্সিডেন্ট সমৃদ্ধ।
       </p>
+    )
+  }
+
+  if (isRichHtmlContent(content)) {
+    const cleanHtml = sanitizeRichHtml(content)
+    return (
+      <div
+        className="space-y-2.5 text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed [&_h2]:text-sm sm:[&_h2]:text-base [&_h2]:font-black [&_h2]:text-zinc-900 dark:[&_h2]:text-zinc-100 [&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:pb-1 [&_h2]:border-b [&_h2]:border-amber-200/40 dark:[&_h2]:border-amber-900/40 [&_h3]:text-xs sm:[&_h3]:text-sm [&_h3]:font-black [&_h3]:text-amber-800 dark:[&_h3]:text-amber-400 [&_h3]:mt-4 [&_h3]:mb-1.5 [&_h4]:text-xs sm:[&_h4]:text-sm [&_h4]:font-bold [&_h4]:text-zinc-900 dark:[&_h4]:text-zinc-100 [&_h4]:mt-3 [&_h4]:mb-1 [&_p]:mb-2.5 [&_strong]:font-bold [&_strong]:text-zinc-900 dark:[&_strong]:text-zinc-100 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1.5 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1.5 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-amber-500 [&_blockquote]:pl-3.5 [&_blockquote]:italic [&_blockquote]:text-zinc-600 dark:[&_blockquote]:text-zinc-400 [&_a]:text-amber-600 dark:[&_a]:text-amber-400 [&_a]:underline"
+        dangerouslySetInnerHTML={{ __html: cleanHtml }}
+      />
     )
   }
 

@@ -4,11 +4,17 @@ import React, { useState, useEffect } from "react"
 import { Star, X, CheckCircle2, Loader2 } from "lucide-react"
 import { ReviewItem } from "../types"
 
+export type ReviewModalSubmitPayload = Omit<ReviewItem, "id"> & {
+  email?: string
+  website?: string
+}
+
 type ReviewModalProps = {
   isOpen: boolean
   onClose: () => void
-  onSubmit: (review: Omit<ReviewItem, "id">) => Promise<void> | void
+  onSubmit: (review: ReviewModalSubmitPayload) => Promise<void> | void
   defaultProductTitle?: string
+  isProductReview?: boolean
 }
 
 const RATING_LABELS: Record<number, string> = {
@@ -24,12 +30,16 @@ export default function ReviewModal({
   onClose,
   onSubmit,
   defaultProductTitle = "",
+  isProductReview = false,
 }: ReviewModalProps) {
   const [rating, setRating] = useState<number>(5)
   const [hoverRating, setHoverRating] = useState<number>(0)
   const [name, setName] = useState<string>("")
+  const [email, setEmail] = useState<string>("")
+  const [reviewTitle, setReviewTitle] = useState<string>("")
   const [productTitle, setProductTitle] = useState<string>(defaultProductTitle)
   const [comment, setComment] = useState<string>("")
+  const [website, setWebsite] = useState<string>("")
   const [error, setError] = useState<string>("")
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
   const [isSuccess, setIsSuccess] = useState<boolean>(false)
@@ -40,7 +50,6 @@ export default function ReviewModal({
       setError("")
       setIsSuccess(false)
       setIsSubmitting(false)
-      // Prevent body scrolling while modal is open
       document.body.style.overflow = "hidden"
     } else {
       document.body.style.overflow = "unset"
@@ -51,7 +60,6 @@ export default function ReviewModal({
     }
   }, [isOpen, defaultProductTitle])
 
-  // Close on ESC key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isOpen && !isSubmitting) {
@@ -68,8 +76,8 @@ export default function ReviewModal({
     e.preventDefault()
     setError("")
 
-    if (!name.trim()) {
-      setError("অনুগ্রহ করে আপনার নাম লিখুন।")
+    if (name.trim().length < 2) {
+      setError("অনুগ্রহ করে আপনার নাম লিখুন (কমপক্ষে ২ অক্ষর)।")
       return
     }
 
@@ -82,22 +90,30 @@ export default function ReviewModal({
     try {
       await onSubmit({
         name: name.trim(),
+        email: email.trim() || undefined,
+        title: reviewTitle.trim() || undefined,
         rating,
         productTitle: productTitle.trim() || "খাঁটি প্রাকৃতিক মধু",
         comment: comment.trim(),
+        website: website.trim() || undefined,
       })
 
       setIsSuccess(true)
       setTimeout(() => {
         setName("")
+        setEmail("")
+        setReviewTitle("")
         setComment("")
+        setWebsite("")
         setRating(5)
         setIsSuccess(false)
         setIsSubmitting(false)
         onClose()
-      }, 1200)
+      }, 1400)
     } catch (err: any) {
-      setError(err?.message || "রিভিউ জমা দিতে সমস্যা হয়েছে, আবার চেষ্টা করুন।")
+      setError(
+        err?.message || "রিভিউ জমা দিতে সমস্যা হয়েছে, আবার চেষ্টা করুন।"
+      )
       setIsSubmitting(false)
     }
   }
@@ -106,17 +122,13 @@ export default function ReviewModal({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
-      {/* Centering Wrapper with Safe Margins */}
       <div className="min-h-full flex items-center justify-center p-4 sm:p-6 text-center">
-        {/* Backdrop */}
         <div
           className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity animate-in fade-in duration-200"
           onClick={!isSubmitting ? onClose : undefined}
         />
 
-        {/* Modal Dialog Card */}
         <div className="relative w-full max-w-md my-8 bg-white dark:bg-zinc-900 rounded-3xl p-5 sm:p-6 shadow-2xl border border-zinc-200 dark:border-zinc-800 text-left z-10 animate-in zoom-in-95 duration-200 transition-all">
-          {/* Close Button */}
           <button
             type="button"
             onClick={onClose}
@@ -136,12 +148,13 @@ export default function ReviewModal({
                 আপনার রিভিউ সফলভাবে গৃহীত হয়েছে!
               </h3>
               <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                Pure Honey BD-এর সাথে আপনার খাঁটি অভিজ্ঞতা শেয়ার করার জন্য আন্তরিক ধন্যবাদ।
+                {isProductReview
+                  ? "অ্যাডমিন অনুমোদনের পর আপনার রিভিউটি ওয়েবসাইটে প্রকাশিত হবে। Pure Honey BD-এর সাথে থাকার জন্য ধন্যবাদ।"
+                  : "Pure Honey BD-এর সাথে আপনার খাঁটি অভিজ্ঞতা শেয়ার করার জন্য আন্তরিক ধন্যবাদ।"}
               </p>
             </div>
           ) : (
             <>
-              {/* Header */}
               <div className="mb-4 pr-6">
                 <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 mb-1.5">
                   <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
@@ -162,7 +175,19 @@ export default function ReviewModal({
               )}
 
               <form onSubmit={handleSubmit} className="space-y-3.5">
-                {/* Star Rating Picker (Compact & Centered) */}
+                {/* Honeypot anti-bot field */}
+                <input
+                  type="text"
+                  name="website"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="hidden"
+                />
+
+                {/* Star Rating Picker */}
                 <div className="bg-amber-50/60 dark:bg-zinc-800/50 py-2.5 px-3 rounded-2xl border border-amber-200/60 dark:border-zinc-700/60 text-center">
                   <span className="block text-[11px] font-bold text-zinc-600 dark:text-zinc-400 mb-1">
                     স্টার রেটিং নির্বাচন করুন
@@ -195,7 +220,7 @@ export default function ReviewModal({
                   </p>
                 </div>
 
-                {/* 2-Column Inputs for Name & Honey Product */}
+                {/* 2-Column Inputs */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-1">
@@ -211,21 +236,51 @@ export default function ReviewModal({
                     />
                   </div>
 
+                  {isProductReview ? (
+                    <div>
+                      <label className="block text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-1">
+                        ইমেইল (ঐচ্ছিক)
+                      </label>
+                      <input
+                        type="email"
+                        placeholder="Verified Buyer ব্যাজের জন্য"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 transition-all"
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-1">
+                        কোন মধু? (ঐচ্ছিক)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="যেমন: সুন্দরবনের খলিশা মধু"
+                        value={productTitle}
+                        onChange={(e) => setProductTitle(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 transition-all"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {isProductReview && (
                   <div>
                     <label className="block text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-1">
-                      কোন মধু? (ঐচ্ছিক)
+                      রিভিউ শিরোনাম (ঐচ্ছিক)
                     </label>
                     <input
                       type="text"
-                      placeholder="যেমন: সুন্দরবনের খলিশা মধু"
-                      value={productTitle}
-                      onChange={(e) => setProductTitle(e.target.value)}
+                      maxLength={150}
+                      placeholder="যেমন: একদম খাঁটি ও সুস্বাদু মধু!"
+                      value={reviewTitle}
+                      onChange={(e) => setReviewTitle(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 transition-all"
                     />
                   </div>
-                </div>
+                )}
 
-                {/* Comment Textarea */}
                 <div>
                   <label className="block text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-1">
                     আপনার অভিজ্ঞতা ও মন্তব্য <span className="text-rose-500">*</span>
@@ -240,7 +295,6 @@ export default function ReviewModal({
                   />
                 </div>
 
-                {/* Form Actions */}
                 <div className="flex items-center justify-end gap-2.5 pt-2">
                   <button
                     type="button"
